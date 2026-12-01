@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GENT &amp; CO | Modern Grooming. Timeless Style.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/theme.css" />
+  <link rel="stylesheet" href="assets/css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+</head>
+<body>
+
+  <!-- Navigation -->
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="#" class="logo">
+        <span class="logo-title">GENT &amp; CO</span>
+        <span class="logo-sub">Men's Grooming Studio</span>
+      </a>
+      <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu">&#9776;</button>
+      <nav class="nav-links" id="navLinks">
+        <a href="#services">Services &amp; Pricing</a>
+        <a href="#gallery">Studio</a>
+        <a href="#about">About &amp; Location</a>
+        <a href="#booking" class="btn btn-primary">Book Appointment</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="hero-inner">
+      <div>
+        <span class="hero-eyebrow">Bespoke Men's Grooming</span>
+        <h1>Modern Grooming. Timeless Style.</h1>
+        <p>
+          An unhurried, one-on-one grooming sanctuary crafted for the modern gentleman.
+          Precision haircuts, straight-razor beard artistry, and restorative scalp rituals.
+        </p>
+        <div class="hero-actions">
+          <a href="#booking" class="btn btn-gold">Reserve Your Chair</a>
+          <a href="#services" class="btn btn-outline" style="color:#FAF6F0; border-color:#C8A464;">Explore Menu</a>
+        </div>
+      </div>
+
+      <div class="hero-card">
+        <h3>Studio Hours &amp; Etiquette</h3>
+        <ul class="hero-meta-list" id="heroSettingsList">
+          <li><span>Hours</span><strong>8:00 AM – 8:00 PM</strong></li>
+          <li><span>Weekly Holiday</span><strong>Saturday (Closed)</strong></li>
+          <li><span>Format</span><strong>Private 1-on-1 Chair</strong></li>
+          <li><span>Location</span><strong id="heroAddressShort">Rajkot, Gujarat</strong></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Services & Pricing Section -->
+  <section id="services" class="section">
+    <div class="section-header">
+      <span>Curated Menu</span>
+      <h2>Services &amp; Pricing</h2>
+    </div>
+    <div id="servicesGrid" class="services-grid">
+      <p style="text-align:center; color:var(--text-muted); grid-column:1/-1;">Loading studio menu...</p>
+    </div>
+  </section>
+
+  <!-- Multi-Step Appointment Booking Section -->
+  <section id="booking" class="booking-wrapper">
+    <div class="section-header">
+      <span>Instant Reservation</span>
+      <h2>Book Your Appointment</h2>
+    </div>
+
+    <div class="booking-card">
+      <div class="stepper">
+        <div class="step-indicator active" data-step="1">1. Service</div>
+        <div class="step-indicator" data-step="2">2. Date &amp; Time</div>
+        <div class="step-indicator" data-step="3">3. Details &amp; Pay</div>
+        <div class="step-indicator" data-step="4">4. Confirmed</div>
+      </div>
+
+      <div class="booking-body">
+        <!-- Step 1: Select Service -->
+        <div class="step-pane active" id="step1">
+          <h3>Select a Grooming Service</h3>
+          <p style="color:var(--text-muted); font-size:0.9rem;">Appointment duration automatically adjusts available chair slots.</p>
+          <div id="bookingServiceList" class="selectable-grid"></div>
+          <div class="wizard-nav">
+            <span></span>
+            <button type="button" class="btn btn-primary" id="toStep2Btn" disabled>Continue to Date &amp; Time</button>
+          </div>
+        </div>
+
+        <!-- Step 2: Select Date & Available Time Slots -->
+        <div class="step-pane" id="step2">
+          <h3>Choose Date &amp; Available Slot</h3>
+          <div class="form-group" style="max-width:300px; margin-top:1rem;">
+            <label for="bookingDate">Select Date (Closed Saturdays)</label>
+            <input type="date" id="bookingDate" class="form-control" />
+            <small id="dateNotice" style="color:var(--danger); display:block; margin-top:0.35rem;"></small>
+          </div>
+          <div id="slotsContainer">
+            <p style="color:var(--text-muted); font-size:0.9rem;">Select a valid date to view real-time chair availability.</p>
+          </div>
+          <div class="wizard-nav">
+            <button type="button" class="btn btn-outline" id="backToStep1Btn">Back</button>
+            <button type="button" class="btn btn-primary" id="toStep3Btn" disabled>Continue to Guest Details</button>
+          </div>
+        </div>
+
+        <!-- Step 3: Guest Details & Payment Method -->
+        <div class="step-pane" id="step3">
+          <h3>Guest Information &amp; Payment</h3>
+          <div class="summary-box" id="bookingSummaryBox"></div>
+
+          <div class="form-group">
+            <label for="customerName">Full Name *</label>
+            <input type="text" id="customerName" class="form-control" placeholder="e.g., Arjun Mehta" required />
+          </div>
+
+          <div class="form-group">
+            <label for="customerPhone">Mobile Number (WhatsApp Enabled) *</label>
+            <input type="tel" id="customerPhone" class="form-control" placeholder="10-digit mobile number" maxlength="13" required />
+          </div>
+
+          <div class="form-group">
+            <label>Select Payment Option *</label>
+            <div id="paymentOptionsGrid" class="selectable-grid" style="margin-top:0.5rem;"></div>
+            <small style="color:var(--text-muted); display:block; margin-top:0.5rem;">
+              Online payments powered by Razorpay (UPI, Debit/Credit Cards, Net Banking).
+            </small>
+          </div>
+
+          <p id="bookingErrorMsg" style="color:var(--danger); font-size:0.9rem; margin-top:0.75rem;"></p>
+
+          <div class="wizard-nav">
+            <button type="button" class="btn btn-outline" id="backToStep2Btn">Back</button>
+            <button type="button" class="btn btn-gold" id="confirmBookingBtn">Confirm Appointment</button>
+          </div>
+        </div>
+
+        <!-- Step 4: Booking Confirmation -->
+        <div class="step-pane" id="step4">
+          <div style="text-align:center; margin-bottom:1.5rem;">
+            <span class="badge badge-confirmed">Reservation Confirmed</span>
+            <h3 style="font-size:2rem; margin-top:0.5rem;">We Look Forward to Hosting You</h3>
+          </div>
+          <div class="summary-box" id="confirmationReceipt"></div>
+          <div style="display:flex; flex-wrap:wrap; gap:1rem; justify-content:center;">
+            <a id="whatsappConfirmBtn" href="#" target="_blank" rel="noopener" class="btn btn-primary">
+              Send Confirmation on WhatsApp
+            </a>
+            <button type="button" class="btn btn-outline" onclick="window.location.reload()">Book Another</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Salon Gallery -->
+  <section id="gallery" class="section">
+    <div class="section-header">
+      <span>The Sanctuary</span>
+      <h2>Inside GENT &amp; CO</h2>
+    </div>
+    <div class="gallery-grid">
+      <div class="gallery-item">
+        <img src="https://images.unsplash.com/photo-1585747860715-2ba37e788b70?auto=format&fit=crop&w=800&q=80" alt="Vintage leather barber chair" loading="lazy" />
+      </div>
+      <div class="gallery-item">
+        <img src="https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=800&q=80" alt="Precision scissor haircut" loading="lazy" />
+      </div>
+      <div class="gallery-item">
+        <img src="https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=800&q=80" alt="Hot towel straight razor grooming" loading="lazy" />
+      </div>
+    </div>
+  </section>
+
+  <!-- About & Contact Section -->
+  <section id="about" class="section" style="padding-top:1rem;">
+    <div class="about-contact-grid">
+      <div>
+        <span style="color:var(--gold-hover); text-transform:uppercase; letter-spacing:0.16em; font-size:0.78rem; font-weight:700;">Our Philosophy</span>
+        <h2 style="font-size:2.3rem; margin:0.4rem 0 1rem;">Craftsmanship Without Rush</h2>
+        <p style="color:var(--text-muted); margin-bottom:1rem;">
+          GENT &amp; CO was founded as an intimate, single-chair men's grooming studio where classic barbering
+          traditions meet contemporary skin and hair science. Every appointment is reserved exclusively for you—no
+          crowded waiting rooms, no hurried cuts.
+        </p>
+        <p style="color:var(--text-muted);">
+          We use botanical, sulfate-free formulations paired with steaming aromatherapy towels to ensure you leave
+          refreshed, sharp, and confident.
+        </p>
+      </div>
+
+      <div class="panel-card" style="background:var(--cream-card); border:1px solid var(--border-light); border-radius:var(--radius-md); padding:1.75rem;">
+        <h3 style="font-size:1.5rem; margin-bottom:0.75rem;">Visit the Studio</h3>
+        <p style="font-size:0.93rem; margin-bottom:0.4rem;"><strong>Address:</strong> <span id="studioAddress">Rajkot, Gujarat, India</span></p>
+        <p style="font-size:0.93rem; margin-bottom:0.4rem;"><strong>WhatsApp / Phone:</strong> <span id="studioPhone">+91 98765 43210</span></p>
+        <p style="font-size:0.93rem;"><strong>Schedule:</strong> <span id="studioHours">8:00 AM – 8:00 PM (Closed Saturdays)</span></p>
+        <iframe id="studioMap" class="map-frame" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src=""></iframe>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="footer-inner">
+      <div>
+        <span class="logo-title" style="color:#FFFFFF;">GENT &amp; CO</span>
+        <p style="font-size:0.88rem; margin-top:0.4rem;">Modern Grooming. Timeless Style.</p>
+      </div>
+      <div>
+        <a href="#booking" class="btn btn-gold">Book Appointment</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>&copy; 2026 GENT &amp; CO Men's Grooming Studio. All rights reserved.</span>
+      <a href="admin.html" style="color:#C8A464; text-decoration:none;">Owner Portal</a>
+    </div>
+  </footer>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/booking.js"></script>
+</body>
+  </html>
+
