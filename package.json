@@ -1,0 +1,9 @@
+{
+  "name": "gent-and-co-salon",
+  "version": "1.0.0",
+  "description": "GENT & CO Men's Grooming Studio Booking & Management System",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "razorpay": "^2.9.4"
+  }
+}
