@@ -7,9 +7,292 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/css/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #2B1B12;
+      --bg-dark-soft: #3D281C;
+      --bg-cream: #F7F3EB;
+      --bg-card: #FFFFFF;
+      --gold: #C5A059;
+      --gold-dark: #8C6D3F;
+      --text-dark: #22160F;
+      --text-muted: #6E5D52;
+      --border: #E5DDD0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body.admin-body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--bg-cream);
+      color: var(--text-dark);
+      line-height: 1.5;
+    }
+    h1, h2, h3 {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-weight: 700;
+    }
+    /* LOGIN SCREEN */
+    .admin-login-wrap {
+      min-height: 100vh;
+      background-color: var(--bg-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .admin-login-card {
+      background: var(--bg-card);
+      width: 100%;
+      max-width: 420px;
+      padding: 40px 32px;
+      border-radius: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      border-top: 4px solid var(--gold);
+    }
+    .admin-login-card h1 {
+      text-align: center;
+      font-size: 32px;
+      letter-spacing: 3px;
+      color: var(--bg-dark);
+      margin-bottom: 6px;
+    }
+    .admin-login-card .subtitle {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 28px;
+    }
+    /* HEADER & NAV */
+    .admin-header {
+      background-color: var(--bg-dark);
+      color: #FFFFFF;
+      padding: 24px 20px;
+      border-bottom: 2px solid var(--gold);
+    }
+    .admin-brand {
+      margin-bottom: 18px;
+    }
+    .admin-brand h1 {
+      font-size: 26px;
+      letter-spacing: 3px;
+      color: #FFFFFF;
+    }
+    .admin-brand span {
+      font-size: 11px;
+      letter-spacing: 2.5px;
+      color: var(--gold);
+      font-weight: 600;
+    }
+    .admin-nav {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .nav-tab {
+      background: rgba(255, 255, 255, 0.06);
+      color: #E8DFD5;
+      border: 1px solid rgba(197, 160, 89, 0.25);
+      padding: 12px 14px;
+      border-radius: 10px;
+      text-align: left;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .nav-tab.active, .nav-tab:hover {
+      background: var(--bg-dark-soft);
+      border-color: var(--gold);
+      color: var(--gold);
+      font-weight: 600;
+    }
+    /* MAIN CONTENT */
+    .admin-main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 28px 18px 60px;
+    }
+    .tab-top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .tab-top-bar h2 {
+      font-size: 32px;
+      color: var(--bg-dark);
+    }
+    .muted-text {
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .kpi-card span {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    .kpi-card strong {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 30px;
+      color: var(--bg-dark);
+    }
+    .admin-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 22px;
+    }
+    .admin-card h3 {
+      font-size: 24px;
+      margin-bottom: 16px;
+      color: var(--bg-dark);
+    }
+    /* FORMS & INPUTS */
+    .grid-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      align-items: end;
+    }
+    .full-span { grid-column: 1 / -1; }
+    .form-group {
+      margin-bottom: 14px;
+    }
+    .grid-form .form-group { margin-bottom: 0; }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text-dark);
+    }
+    input, select {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1px solid #D5CBBF;
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #FAF8F5;
+      color: var(--text-dark);
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--gold);
+      background: #FFFFFF;
+    }
+    /* BUTTONS */
+    .btn-primary {
+      background-color: var(--bg-dark);
+      color: #FFFFFF;
+      border: none;
+      padding: 13px 22px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      text-align: center;
+    }
+    .btn-primary:hover { background-color: var(--bg-dark-soft); }
+    .btn-secondary {
+      background-color: #FFFFFF;
+      color: var(--bg-dark);
+      border: 1px solid var(--bg-dark);
+      padding: 11px 18px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      text-align: center;
+    }
+    .btn-outline-light {
+      background: transparent;
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      cursor: pointer;
+    }
+    .btn-danger {
+      background: #9E2A2B;
+      color: #FFFFFF;
+      border: none;
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-sm { padding: 7px 12px; font-size: 12px; }
+    .full-width { width: 100%; }
+    .back-link { color: var(--gold-dark); font-size: 13px; text-decoration: none; font-weight: 600; }
+    .error-text { color: #B00020; font-size: 13px; margin-bottom: 12px; }
+    /* TABLES & BADGES */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .filter-bar input, .filter-bar select { max-width: 220px; }
+    .table-responsive { overflow-x: auto; }
+    .admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    .admin-table th {
+      background: #F2ECE1;
+      text-align: left;
+      padding: 12px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+    }
+    .admin-table td {
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .badge-confirmed, .badge-pending { background: #FEF3C7; color: #92400E; }
+    .badge-completed { background: #D1FAE5; color: #065F46; }
+    .badge-cancelled { background: #FEE2E2; color: #991B1B; }
+  </style>
 </head>
 <body class="admin-body">
 
@@ -290,41 +573,4 @@
               <label>Salon Address</label>
               <input type="text" id="settingAddress" placeholder="Jam Rojivada, Gujarat" required />
             </div>
-            <button type="submit" class="btn-primary">SAVE STUDIO CONFIGURATION</button>
-          </form>
-        </div>
-      </section>
-
-      <!-- 8. STUDIO QR CODE -->
-      <section id="tab-qrcode" class="admin-tab" style="display:none;">
-        <div class="tab-top-bar">
-          <div>
-            <h2>Studio Scan-to-Book QR</h2>
-            <p class="muted-text">Print or download this QR standee for your salon mirror & reception</p>
-          </div>
-          <a href="index.html" target="_blank" class="btn-secondary">VIEW LIVE WEBSITE</a>
-        </div>
-
-        <div class="admin-card" style="text-align:center; max-width:440px; margin:20px auto; padding:32px 24px; border:2px solid #C5A059;">
-          <p style="letter-spacing:3px; font-size:11px; color:#8C6D3F; margin-bottom:6px; text-transform:uppercase;">GENT & CO</p>
-          <h3 style="font-size:24px; margin-bottom:6px;">Scan to Book Your Chair</h3>
-          <p style="font-size:13px; opacity:0.8; margin-bottom:22px;">Instant Slot Confirmation • UPI / Cash at Studio</p>
-
-          <div id="studioQrBox" style="display:inline-block; padding:18px; background:#FFFFFF; border:2px solid #2B1B12; border-radius:12px;"></div>
-
-          <p id="studioQrUrl" style="font-size:12px; margin-top:16px; font-weight:600; word-break:break-all;"></p>
-
-          <div style="margin-top:22px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
-            <button type="button" id="downloadQrBtn" class="btn-primary">DOWNLOAD QR POSTER</button>
-            <button type="button" onclick="window.print()" class="btn-secondary">PRINT STANDEE</button>
-          </div>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <script src="assets/js/config.js"></script>
-  <script src="assets/js/admin.js"></script>
-</body>
-          </html>
-          
+            <button type="submit" cla
