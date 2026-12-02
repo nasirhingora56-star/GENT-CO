@@ -436,7 +436,7 @@
       });
     }
 
-    const sb = window.supabaseClient || window.supabase.createClient(
+    var db = window.sb || window.supabaseClient || window.supabase.createClient(
       window.SUPABASE_URL || 'https://aeqjkkserdrygbhmdpyf.supabase.co',
       window.SUPABASE_ANON_KEY || window.SUPABASE_KEY || 'sb_publishable_7YoyWjfPmVnHu6HunpKzNg_EGu1d8vF'
     );
@@ -483,7 +483,7 @@
     }
 
     async function loadLiveBoard() {
-      const { data: svcs } = await sb.from('services').select('*').order('created_at', { ascending: true });
+      const { data: svcs } = await db.from('services').select('*').order('created_at', { ascending: true });
       const svcMap = {};
       const durMap = {};
       (svcs || []).forEach(s => {
@@ -503,12 +503,12 @@
         `).join('');
       }
 
-      const { data: st } = await sb.from('salon_settings').select('*').limit(1).single();
+      const { data: st } = await db.from('salon_settings').select('*').limit(1).single();
       if (st && st.opening_time && st.closing_time) {
         document.getElementById('stHours').textContent = `${fmt12(st.opening_time.slice(0,5))} – ${fmt12(st.closing_time.slice(0,5))}`;
       }
 
-      const { data: appts } = await sb.from('appointments').select('*').order('created_at', { ascending: true });
+      const { data: appts } = await db.from('appointments').select('*').order('created_at', { ascending: true });
       const today = todayIST();
       const todayAll = (appts || []).filter(a => getDate(a) === today && a.status !== 'cancelled');
 
@@ -552,4 +552,4 @@
             const estText = `~${cumulativeMins} min wait`;
             cumulativeMins += w.svcMins;
             return `
-              <div class="q-card">
+              <div clas
