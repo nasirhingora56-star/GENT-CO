@@ -198,4 +198,4 @@ document.getElementById('dlQrBtn').onclick = () => {
   const { data: { session } } = await sb.auth.getSession();
   if (session) enterDashboard(session.user.email);
 })();
-    
+         
