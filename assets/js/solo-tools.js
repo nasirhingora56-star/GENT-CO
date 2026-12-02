@@ -1,8 +1,10 @@
+window.soloActivePage = window.soloActivePage || 'dashboard';
+
 window.refreshSoloTools = async function () {
   var ovTab = document.getElementById('tab-overview');
   if (!ovTab) return;
 
-  // 1. ADD BUTTONS TO DARK BROWN COMMAND MENU
+  // 1. FIND DARK BROWN STUDIO COMMAND MENU & ADD PAGE TABS
   var allBtns = document.querySelectorAll('button');
   var dashBtn = null;
   for (var i = 0; i < allBtns.length; i++) {
@@ -16,6 +18,15 @@ window.refreshSoloTools = async function () {
     var grid = dashBtn.parentElement;
     var baseCls = dashBtn.className.replace('active', '').trim();
 
+    // Hook all existing buttons in Studio Command menu so clicking them resets our custom page state
+    var existingBtns = grid.querySelectorAll('button');
+    for (var j = 0; j < existingBtns.length; j++) {
+      existingBtns[j].addEventListener('click', function () {
+        window.soloActivePage = 'dashboard';
+        applySoloPageSwitch('dashboard', this);
+      });
+    }
+
     var wBtn = document.createElement('button');
     wBtn.type = 'button';
     wBtn.id = 'cmdWalkinBtn';
@@ -23,10 +34,8 @@ window.refreshSoloTools = async function () {
     wBtn.textContent = '⚡ Quick Walk-In';
     wBtn.onclick = function () {
       dashBtn.click();
-      setTimeout(function () {
-        var el = document.getElementById('soloQuickWalkinCard');
-        if (el) el.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
+      window.soloActivePage = 'walkin';
+      applySoloPageSwitch('walkin', wBtn);
     };
     grid.appendChild(wBtn);
 
@@ -37,10 +46,8 @@ window.refreshSoloTools = async function () {
     bBtn.innerHTML = '📒 Udhaar Khata (<span id="navBakiAmt">₹0</span>)';
     bBtn.onclick = function () {
       dashBtn.click();
-      setTimeout(function () {
-        var el = document.getElementById('soloBakiLedgerCard');
-        if (el) el.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
+      window.soloActivePage = 'baki';
+      applySoloPageSwitch('baki', bBtn);
     };
     grid.appendChild(bBtn);
 
@@ -55,7 +62,7 @@ window.refreshSoloTools = async function () {
     grid.appendChild(tvBtn);
   }
 
-  // 2. MARKET BAKI STAT CARD IN OVERVIEW GRID
+  // 2. MARKET BAKI STAT CARD IN DASHBOARD OVERVIEW GRID
   var revEl = document.getElementById('todayRev');
   var statGrid = revEl ? revEl.parentElement.parentElement : null;
   if (statGrid && !document.getElementById('topBakiStatCard')) {
@@ -65,8 +72,8 @@ window.refreshSoloTools = async function () {
     bCardStat.style.borderLeft = '4px solid #B00020';
     bCardStat.style.cursor = 'pointer';
     bCardStat.onclick = function () {
-      var el = document.getElementById('soloBakiLedgerCard');
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
+      var btn = document.getElementById('cmdBakiBtn');
+      if (btn) btn.click();
     };
     bCardStat.innerHTML =
       '<div style="font-size:11px;font-weight:700;letter-spacing:1px;color:#991B1B;">MARKET BAKI (उधार)</div>' +
@@ -75,7 +82,7 @@ window.refreshSoloTools = async function () {
     statGrid.appendChild(bCardStat);
   }
 
-  // 3. WALK-IN, UDHAAR KHATA & WAITLIST CARDS
+  // 3. WALK-IN, UDHAAR KHATA & WAITLIST SECTIONS
   if (!document.getElementById('soloQuickWalkinCard')) {
     var walkCard = document.createElement('div');
     walkCard.id = 'soloQuickWalkinCard';
@@ -94,11 +101,7 @@ window.refreshSoloTools = async function () {
         '<button type="button" id="wkSaveBtn" class="btn">+ ADD & BLOCK SLOT</button>' +
       '</div>' +
       '<div id="wkStatusMsg" style="margin-top:8px;font-size:13px;font-weight:700;"></div>';
-
-    var todayList = document.getElementById('todayList');
-    var todayCard = todayList ? todayList.closest('.card') : null;
-    if (todayCard) ovTab.insertBefore(walkCard, todayCard);
-    else ovTab.appendChild(walkCard);
+    ovTab.appendChild(walkCard);
 
     var bakiCard = document.createElement('div');
     bakiCard.id = 'soloBakiLedgerCard';
@@ -181,7 +184,7 @@ window.refreshSoloTools = async function () {
       }
 
       stMsg.style.color = '#065F46';
-      stMsg.textContent = '✓ ' + name + ' added!';
+      stMsg.textContent = '✓ ' + name + ' added! Live TV Display updated.';
       document.getElementById('wkName').value = '';
       document.getElementById('wkPhone').value = '';
       loadData();
@@ -271,7 +274,42 @@ window.refreshSoloTools = async function () {
       return '<tr><td>' + w.preferred_date + '</td><td><strong>' + w.customer_name + '</strong></td><td>' + w.customer_phone + '</td><td><a href="https://wa.me/' + ph + '?text=' + msg + '" target="_blank" onclick="sb.from(\'waitlist\').update({status:\'notified\'}).eq(\'id\',\'' + w.id + '\')" style="background:#25D366;color:#111;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;">Send Slot Alert</a></td></tr>';
     }).join('') + '</tbody></table>' : '<p style="color:var(--muted);">No customers currently waiting.</p>';
   }
+
+  // Keep active page consistent after auto-sync
+  applySoloPageSwitch(window.soloActivePage, null);
 };
+
+function applySoloPageSwitch(page, clickedBtn) {
+  var ovTab = document.getElementById('tab-overview');
+  if (!ovTab) return;
+
+  if (clickedBtn && clickedBtn.parentElement) {
+    var btns = clickedBtn.parentElement.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].classList.remove('active');
+    }
+    clickedBtn.classList.add('active');
+  }
+
+  var todayList = document.getElementById('todayList');
+  var todayCard = todayList ? todayList.closest('.card') : null;
+  var walkCard = document.getElementById('soloQuickWalkinCard');
+  var bakiCard = document.getElementById('soloBakiLedgerCard');
+  var waitCard = document.getElementById('soloWaitlistCard');
+
+  // Toggle default overview blocks (header + stat grid + today's schedule)
+  var children = ovTab.children;
+  for (var c = 0; c < children.length; c++) {
+    var el = children[c];
+    if (el.id === 'soloQuickWalkinCard' || el.id === 'soloBakiLedgerCard' || el.id === 'soloWaitlistCard') continue;
+    el.style.display = (page === 'dashboard') ? '' : 'none';
+  }
+
+  if (walkCard) walkCard.style.display = (page === 'walkin') ? '' : 'none';
+  if (waitCard) waitCard.style.display = (page === 'walkin') ? '' : 'none';
+  if (bakiCard) bakiCard.style.display = (page === 'baki') ? '' : 'none';
+  if (todayCard && page === 'dashboard') todayCard.style.display = '';
+}
 
 async function getOrCreateCustomer(name, phone) {
   var customerId = null;
@@ -377,12 +415,4 @@ window.alertWaitlistForAppt = async function (apptId) {
   if (wl.length) {
     var w = wl[0];
     var ph = String(w.customer_phone || '').replace(/\D/g, '');
-    if (ph.length === 10) ph = '91' + ph;
-    var msg = encodeURIComponent('Good news ' + w.customer_name + '! A slot just opened up at GENT & CO on ' + dt + '. Book now: https://gent-co.vercel.app');
-    await sb.from('waitlist').update({ status: 'notified' }).eq('id', w.id);
-    if (confirm('Slot opened on ' + dt + '! ' + w.customer_name + ' (' + w.customer_phone + ') is waiting. Send WhatsApp notification now?')) {
-      window.open('https://wa.me/' + ph + '?text=' + msg, '_blank');
-    }
-  }
-};
-      
+    if (ph.length === 1
