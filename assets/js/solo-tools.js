@@ -1,0 +1,89 @@
+window.refreshSoloTools = async function () {
+  const ovTab = document.getElementById('tab-overview');
+  if (!ovTab) return;
+
+  if (!document.getElementById('soloQuickWalkinCard')) {
+    const walkCard = document.createElement('div');
+    walkCard.id = 'soloQuickWalkinCard';
+    walkCard.className = 'card';
+    walkCard.style.borderTop = '3px solid #C5A059';
+    walkCard.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="margin:0;">⚡ Quick Walk-In Entry</h3>
+        <span style="font-size:11px;color:#065F46;background:#D1FAE5;padding:4px 10px;border-radius:20px;font-weight:700;">● AUTO-SYNC (15s)</span>
+      </div>
+      <div class="grid-form">
+        <div class="fg"><label>Client Name</label><input type="text" id="wkName" placeholder="Walk-in Guest" /></div>
+        <div class="fg"><label>Mobile</label><input type="tel" id="wkPhone" maxlength="10" placeholder="9876543210" /></div>
+        <div class="fg"><label>Service</label><select id="wkService"></select></div>
+        <div class="fg"><label>Time</label><input type="time" id="wkTime" value="12:00" /></div>
+        <button type="button" id="wkSaveBtn" class="btn">+ ADD & BLOCK SLOT</button>
+      </div>
+    `;
+    const todayCard = document.getElementById('todayList')?.closest('.card');
+    if (todayCard) ovTab.insertBefore(walkCard, todayCard);
+
+    const waitCard = document.createElement('div');
+    waitCard.className = 'card';
+    waitCard.innerHTML = `<h3>🔔 Priority Waitlist</h3><div id="waitlistTableWrap"></div>`;
+    ovTab.appendChild(waitCard);
+
+    document.getElementById('wkSaveBtn').onclick = async () => {
+      const name = document.getElementById('wkName').value.trim() || 'Walk-in Guest';
+      const phone = document.getElementById('wkPhone').value.trim() || '0000000000';
+      const svcId = document.getElementById('wkService').value;
+      const svc = (allServices || []).find(s => String(s.id) === String(svcId));
+      const timeVal = document.getElementById('wkTime').value || '12:00';
+      const code = 'WK-' + Math.floor(1000 + Math.random() * 9000);
+      const res = await sb.from('appointments').insert([{
+        booking_code: code, customer_name: name, customer_phone: phone,
+        service_id: svc ? svc.id : null, appointment_date: todayIST(),
+        appointment_time: timeVal + ':00', total_amount: svc ? Number(svc.price) : 0, status: 'confirmed'
+      }]);
+      if (res.error) {
+        await sb.from('appointments').insert([{
+          booking_code: code, customer_name: name, customer_phone: phone,
+          service_id: svc ? svc.id : null, booking_date: todayIST(),
+          start_time: timeVal + ':00', total_amount: svc ? Number(svc.price) : 0, status: 'confirmed'
+        }]);
+      }
+      document.getElementById('wkName').value = '';
+      document.getElementById('wkPhone').value = '';
+      loadData();
+    };
+  }
+
+  const wkSel = document.getElementById('wkService');
+  if (wkSel && allServices.length && wkSel.options.length !== allServices.length) {
+    wkSel.innerHTML = allServices.map(s => `<option value="${s.id}">${s.name} (₹${s.price})</option>`).join('');
+  }
+
+  const wlWrap = document.getElementById('waitlistTableWrap');
+  if (wlWrap) {
+    const { data: wlData } = await sb.from('waitlist').select('*').eq('status', 'waiting').order('created_at');
+    wlWrap.innerHTML = (wlData && wlData.length) ? `<table><thead><tr><th>Date</th><th>Name</th><th>Phone</th><th>Action</th></tr></thead><tbody>${wlData.map(w => {
+      let ph = String(w.customer_phone || '').replace(/\D/g, '');
+      if (ph.length === 10) ph = '91' + ph;
+      const msg = encodeURIComponent(`Good news ${w.customer_name}! A slot just opened up at GENT & CO on ${w.preferred_date}. Book now: https://gent-co.vercel.app`);
+      return `<tr><td>${w.preferred_date}</td><td><strong>${w.customer_name}</strong></td><td>${w.customer_phone}</td><td><a href="https://wa.me/${ph}?text=${msg}" target="_blank" onclick="sb.from('waitlist').update({status:'notified'}).eq('id','${w.id}')" style="background:#25D366;color:#111;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;">Send Slot Alert</a></td></tr>`;
+    }).join('')}</tbody></table>` : '<p style="color:var(--muted);">No customers currently waiting.</p>';
+  }
+};
+
+window.alertWaitlistForAppt = async function (apptId) {
+  const appt = (allAppts || []).find(a => a.id === apptId);
+  const dt = appt ? getApptDate(appt) : '';
+  if (!dt) return;
+  const { data: wl } = await sb.from('waitlist').select('*').eq('preferred_date', dt).eq('status', 'waiting').order('created_at').limit(1);
+  if (wl && wl.length) {
+    const w = wl[0];
+    let ph = String(w.customer_phone || '').replace(/\D/g, '');
+    if (ph.length === 10) ph = '91' + ph;
+    const msg = encodeURIComponent(`Good news ${w.customer_name}! A slot just opened up at GENT & CO on ${dt}. Book now: https://gent-co.vercel.app`);
+    await sb.from('waitlist').update({ status: 'notified' }).eq('id', w.id);
+    if (confirm(`Slot opened on ${dt}! ${w.customer_name} (${w.customer_phone}) is waiting. Send WhatsApp notification now?`)) {
+      window.open(`https://wa.me/${ph}?text=${msg}`, '_blank');
+    }
+  }
+};
+
