@@ -36,13 +36,13 @@ window.refreshSoloTools = async function () {
       const phone = document.getElementById('wkPhone').value.trim() || '0000000000';
       const svcId = document.getElementById('wkService').value;
       const svc = (allServices || []).find(s => String(s.id) === String(svcId));
+      const priceVal = svc ? Number(svc.price) : 0;
       const timeVal = document.getElementById('wkTime').value || '19:15';
       const code = 'WK-' + Math.floor(1000 + Math.random() * 9000);
 
       btn.textContent = 'SAVING...';
       stMsg.textContent = '';
 
-      // 1. Find or create customer first to get customer_id
       let customerId = null;
       const { data: existingCust } = await sb.from('customers').select('id').eq('phone', phone).limit(1);
       if (existingCust && existingCust.length) {
@@ -59,12 +59,12 @@ window.refreshSoloTools = async function () {
         customerId = allAppts[0].customer_id;
       }
 
-      // 2. Build appointment payload matching exact schema
       const sample = (allAppts && allAppts.length) ? allAppts[0] : {};
       const payload = {
         customer_id: customerId,
         appointment_date: todayIST(),
         start_time: timeVal + ':00',
+        service_price: priceVal,
         status: 'confirmed'
       };
 
@@ -84,8 +84,8 @@ window.refreshSoloTools = async function () {
 
       if ('service_id' in sample) payload.service_id = svc ? svc.id : null;
       if ('service_name' in sample && svc) payload.service_name = svc.name;
-      if ('total_amount' in sample) payload.total_amount = svc ? Number(svc.price) : 0;
-      else if ('amount' in sample) payload.amount = svc ? Number(svc.price) : 0;
+      if ('total_amount' in sample) payload.total_amount = priceVal;
+      if ('amount' in sample) payload.amount = priceVal;
       if ('booking_code' in sample) payload.booking_code = code;
       if ('payment_method' in sample) payload.payment_method = 'cash';
 
@@ -139,4 +139,4 @@ window.alertWaitlistForAppt = async function (apptId) {
     }
   }
 };
-        
+
