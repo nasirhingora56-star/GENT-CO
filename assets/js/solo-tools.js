@@ -2,68 +2,80 @@ window.refreshSoloTools = async function () {
   var ovTab = document.getElementById('tab-overview');
   if (!ovTab) return;
 
-  // 1. ADD BUTTONS DIRECTLY INSIDE YOUR DARK BROWN STUDIO COMMAND HEADER GRID
-  var dashBtn = document.querySelector('[data-tab="overview"], [onclick*="overview"]');
-  var navGrid = dashBtn ? dashBtn.parentElement : null;
-
-  if (navGrid && !document.getElementById('cmdBakiTabBtn')) {
-    var walkBtn = document.createElement('button');
-    walkBtn.type = 'button';
-    walkBtn.id = 'cmdWalkinTabBtn';
-    walkBtn.className = dashBtn.className.replace('active', '').trim();
-    walkBtn.textContent = '⚡ Quick Walk-In';
-    walkBtn.onclick = function () { openCustomCommandSection('walkin', walkBtn); };
-    navGrid.appendChild(walkBtn);
-
-    var bakiBtn = document.createElement('button');
-    bakiBtn.type = 'button';
-    bakiBtn.id = 'cmdBakiTabBtn';
-    bakiBtn.className = dashBtn.className.replace('active', '').trim();
-    bakiBtn.innerHTML = '📒 Udhaar Khata (<span id="navBakiAmt">₹0</span>)';
-    bakiBtn.onclick = function () { openCustomCommandSection('baki', bakiBtn); };
-    navGrid.appendChild(bakiBtn);
-
-    var tvLink = document.createElement('button');
-    tvLink.type = 'button';
-    tvLink.id = 'cmdTvTabBtn';
-    tvLink.className = dashBtn.className.replace('active', '').trim();
-    tvLink.style.borderColor = '#10B981';
-    tvLink.style.color = '#6EE7B7';
-    tvLink.textContent = '📺 Live TV Display';
-    tvLink.onclick = function () { window.open('token.html', '_blank'); };
-    navGrid.appendChild(tvLink);
-
-    // Ensure clicking any original tab resets our custom section filter
-    navGrid.querySelectorAll('button').forEach(function (b) {
-      if (b.id !== 'cmdWalkinTabBtn' && b.id !== 'cmdBakiTabBtn' && b.id !== 'cmdTvTabBtn') {
-        b.addEventListener('click', function () {
-          setOverviewCardsVisible('all');
-        });
-      }
-    });
+  // 1. ADD BUTTONS TO DARK BROWN COMMAND MENU
+  var allBtns = document.querySelectorAll('button');
+  var dashBtn = null;
+  for (var i = 0; i < allBtns.length; i++) {
+    if (allBtns[i].textContent.indexOf('Dashboard Overview') !== -1) {
+      dashBtn = allBtns[i];
+      break;
+    }
   }
 
-  // 2. ADD MARKET BAKI STAT CARD IN DASHBOARD OVERVIEW GRID
-  var todayRevEl = document.getElementById('todayRev');
-  var statsGrid = todayRevEl ? todayRevEl.closest('div').parentElement : null;
-  if (statsGrid && !document.getElementById('topBakiStatCard')) {
-    var bStat = document.createElement('div');
-    bStat.id = 'topBakiStatCard';
-    bStat.className = statsGrid.firstElementChild ? statsGrid.firstElementChild.className : 'stat-card card';
-    bStat.style.borderLeft = '4px solid #B00020';
-    bStat.style.cursor = 'pointer';
-    bStat.onclick = function () {
-      var btn = document.getElementById('cmdBakiTabBtn');
-      if (btn) btn.click();
+  if (dashBtn && dashBtn.parentElement && !document.getElementById('cmdWalkinBtn')) {
+    var grid = dashBtn.parentElement;
+    var baseCls = dashBtn.className.replace('active', '').trim();
+
+    var wBtn = document.createElement('button');
+    wBtn.type = 'button';
+    wBtn.id = 'cmdWalkinBtn';
+    wBtn.className = baseCls;
+    wBtn.textContent = '⚡ Quick Walk-In';
+    wBtn.onclick = function () {
+      dashBtn.click();
+      setTimeout(function () {
+        var el = document.getElementById('soloQuickWalkinCard');
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      }, 100);
     };
-    bStat.innerHTML =
-      '<div style="font-size:11px;font-weight:700;letter-spacing:1px;color:#991B1B;text-transform:uppercase;">MARKET BAKI (उधार)</div>' +
-      '<div id="topBakiVal" style="font-family:Georgia,serif;font-size:28px;font-weight:700;color:#991B1B;margin-top:4px;">₹0</div>' +
-      '<div id="topBakiCustCount" style="font-size:11px;color:var(--muted);margin-top:2px;">0 customers pending</div>';
-    statsGrid.appendChild(bStat);
+    grid.appendChild(wBtn);
+
+    var bBtn = document.createElement('button');
+    bBtn.type = 'button';
+    bBtn.id = 'cmdBakiBtn';
+    bBtn.className = baseCls;
+    bBtn.innerHTML = '📒 Udhaar Khata (<span id="navBakiAmt">₹0</span>)';
+    bBtn.onclick = function () {
+      dashBtn.click();
+      setTimeout(function () {
+        var el = document.getElementById('soloBakiLedgerCard');
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      }, 100);
+    };
+    grid.appendChild(bBtn);
+
+    var tvBtn = document.createElement('button');
+    tvBtn.type = 'button';
+    tvBtn.id = 'cmdTvBtn';
+    tvBtn.className = baseCls;
+    tvBtn.style.borderColor = '#10B981';
+    tvBtn.style.color = '#6EE7B7';
+    tvBtn.textContent = '📺 Live TV Display';
+    tvBtn.onclick = function () { window.open('token.html', '_blank'); };
+    grid.appendChild(tvBtn);
   }
 
-  // 3. CREATE WALK-IN, SMART UDHAAR KHATA & WAITLIST CARDS
+  // 2. MARKET BAKI STAT CARD IN OVERVIEW GRID
+  var revEl = document.getElementById('todayRev');
+  var statGrid = revEl ? revEl.parentElement.parentElement : null;
+  if (statGrid && !document.getElementById('topBakiStatCard')) {
+    var bCardStat = document.createElement('div');
+    bCardStat.id = 'topBakiStatCard';
+    bCardStat.className = statGrid.firstElementChild ? statGrid.firstElementChild.className : 'card';
+    bCardStat.style.borderLeft = '4px solid #B00020';
+    bCardStat.style.cursor = 'pointer';
+    bCardStat.onclick = function () {
+      var el = document.getElementById('soloBakiLedgerCard');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    };
+    bCardStat.innerHTML =
+      '<div style="font-size:11px;font-weight:700;letter-spacing:1px;color:#991B1B;">MARKET BAKI (उधार)</div>' +
+      '<div id="topBakiVal" style="font-family:Georgia,serif;font-size:28px;font-weight:700;color:#991B1B;margin-top:4px;">₹0</div>' +
+      '<div id="topBakiCustCount" style="font-size:11px;color:var(--muted);margin-top:2px;">0 customers</div>';
+    statGrid.appendChild(bCardStat);
+  }
+
+  // 3. WALK-IN, UDHAAR KHATA & WAITLIST CARDS
   if (!document.getElementById('soloQuickWalkinCard')) {
     var walkCard = document.createElement('div');
     walkCard.id = 'soloQuickWalkinCard';
@@ -72,19 +84,21 @@ window.refreshSoloTools = async function () {
     walkCard.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
         '<h3 style="margin:0;">⚡ Quick Walk-In Entry</h3>' +
-        '<span style="font-size:11px;color:#065F46;background:#D1FAE5;padding:4px 10px;border-radius:20px;font-weight:700;">● AUTO-SYNC (15s)</span>' +
+        '<span style="font-size:11px;color:#065F46;background:#D1FAE5;padding:4px 10px;border-radius:20px;font-weight:700;">● AUTO-SYNC</span>' +
       '</div>' +
       '<div class="grid-form">' +
         '<div class="fg"><label>Client Name</label><input type="text" id="wkName" placeholder="Walk-in Guest" /></div>' +
         '<div class="fg"><label>Mobile</label><input type="tel" id="wkPhone" maxlength="10" placeholder="9876543210" /></div>' +
         '<div class="fg"><label>Service</label><select id="wkService"></select></div>' +
-        '<div class="fg"><label>Time</label><input type="time" id="wkTime" value="20:45" /></div>' +
+        '<div class="fg"><label>Time</label><input type="time" id="wkTime" value="21:00" /></div>' +
         '<button type="button" id="wkSaveBtn" class="btn">+ ADD & BLOCK SLOT</button>' +
       '</div>' +
       '<div id="wkStatusMsg" style="margin-top:8px;font-size:13px;font-weight:700;"></div>';
 
-    var todayCard = document.getElementById('todayList') ? document.getElementById('todayList').closest('.card') : null;
+    var todayList = document.getElementById('todayList');
+    var todayCard = todayList ? todayList.closest('.card') : null;
     if (todayCard) ovTab.insertBefore(walkCard, todayCard);
+    else ovTab.appendChild(walkCard);
 
     var bakiCard = document.createElement('div');
     bakiCard.id = 'soloBakiLedgerCard';
@@ -92,10 +106,8 @@ window.refreshSoloTools = async function () {
     bakiCard.style.borderTop = '3px solid #B00020';
     bakiCard.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">' +
-        '<div>' +
-          '<h3 style="margin:0;">📒 Smart Udhaar Khata / उधार समरी</h3>' +
-          '<span style="font-size:12px;color:var(--muted);">एक ही कस्टमर का सारा उधार अपने आप जुड़कर दिखेगा</span>' +
-        '</div>' +
+        '<div><h3 style="margin:0;">📒 Smart Udhaar Khata / उधार समरी</h3>' +
+        '<span style="font-size:12px;color:var(--muted);">एक ही कस्टमर का सारा उधार अपने आप जुड़कर दिखेगा</span></div>' +
         '<div id="totalBakiBadge" style="background:#FEE2E2;color:#991B1B;padding:6px 14px;border-radius:10px;font-size:14px;font-weight:800;">Total Baki: ₹0</div>' +
       '</div>' +
       '<div class="grid-form" style="margin-bottom:14px;background:#FAF7F2;padding:12px;border-radius:10px;border:1px solid #E5DCCB;">' +
@@ -115,7 +127,6 @@ window.refreshSoloTools = async function () {
     waitCard.innerHTML = '<h3>🔔 Priority Waitlist</h3><div id="waitlistTableWrap"></div>';
     ovTab.appendChild(waitCard);
 
-    // Walk-in Save
     document.getElementById('wkSaveBtn').onclick = async function () {
       var btn = document.getElementById('wkSaveBtn');
       var stMsg = document.getElementById('wkStatusMsg');
@@ -125,7 +136,7 @@ window.refreshSoloTools = async function () {
       var svc = (allServices || []).find(function (s) { return String(s.id) === String(svcId); });
       var priceVal = svc ? Number(svc.price) : 0;
       var durVal = svc ? Number(svc.duration_minutes || 30) : 30;
-      var timeVal = document.getElementById('wkTime').value || '20:45';
+      var timeVal = document.getElementById('wkTime').value || '21:00';
       var code = 'WK-' + Math.floor(1000 + Math.random() * 9000);
 
       btn.textContent = 'SAVING...';
@@ -170,13 +181,12 @@ window.refreshSoloTools = async function () {
       }
 
       stMsg.style.color = '#065F46';
-      stMsg.textContent = '✓ ' + name + ' added! Live Token Display updated.';
+      stMsg.textContent = '✓ ' + name + ' added!';
       document.getElementById('wkName').value = '';
       document.getElementById('wkPhone').value = '';
       loadData();
     };
 
-    // Baki Save
     document.getElementById('bkAddBtn').onclick = async function () {
       var btn = document.getElementById('bkAddBtn');
       var stMsg = document.getElementById('bkStatusMsg');
@@ -187,7 +197,7 @@ window.refreshSoloTools = async function () {
 
       if (!name || amt <= 0) {
         stMsg.style.color = '#B00020';
-        stMsg.textContent = 'कृपया कस्टमर का नाम और बकाया रकम (₹) डालें।';
+        stMsg.textContent = 'कृपया नाम और बकाया रकम (₹) डालें।';
         return;
       }
 
@@ -232,7 +242,7 @@ window.refreshSoloTools = async function () {
       }
 
       stMsg.style.color = '#065F46';
-      stMsg.textContent = '✓ ' + name + ' का ₹' + amt + ' बकाया खाते में जुड़ गया!';
+      stMsg.textContent = '✓ ' + name + ' का ₹' + amt + ' बकाया जुड़ गया!';
       document.getElementById('bkName').value = '';
       document.getElementById('bkPhone').value = '';
       document.getElementById('bkNote').value = '';
@@ -262,41 +272,6 @@ window.refreshSoloTools = async function () {
     }).join('') + '</tbody></table>' : '<p style="color:var(--muted);">No customers currently waiting.</p>';
   }
 };
-
-function openCustomCommandSection(mode, clickedBtn) {
-  var dashBtn = document.querySelector('[data-tab="overview"], [onclick*="overview"]');
-  if (dashBtn) dashBtn.click();
-  var navGrid = clickedBtn ? clickedBtn.parentElement : null;
-  if (navGrid) {
-    navGrid.querySelectorAll('button').forEach(function (b) { b.classList.remove('active'); });
-    clickedBtn.classList.add('active');
-  }
-  setOverviewCardsVisible(mode);
-}
-
-function setOverviewCardsVisible(mode) {
-  var walkCard = document.getElementById('soloQuickWalkinCard');
-  var todayCard = document.getElementById('todayList') ? document.getElementById('todayList').closest('.card') : null;
-  var bakiCard = document.getElementById('soloBakiLedgerCard');
-  var waitCard = document.getElementById('soloWaitlistCard');
-
-  if (mode === 'walkin') {
-    if (walkCard) walkCard.style.display = '';
-    if (waitCard) waitCard.style.display = '';
-    if (todayCard) todayCard.style.display = 'none';
-    if (bakiCard) bakiCard.style.display = 'none';
-  } else if (mode === 'baki') {
-    if (bakiCard) bakiCard.style.display = '';
-    if (walkCard) walkCard.style.display = 'none';
-    if (todayCard) todayCard.style.display = 'none';
-    if (waitCard) waitCard.style.display = 'none';
-  } else {
-    if (walkCard) walkCard.style.display = '';
-    if (todayCard) todayCard.style.display = '';
-    if (bakiCard) bakiCard.style.display = '';
-    if (waitCard) waitCard.style.display = '';
-  }
-}
 
 async function getOrCreateCustomer(name, phone) {
   var customerId = null;
@@ -354,7 +329,7 @@ function renderSmartBakiSummary() {
   if (totalBadge) totalBadge.textContent = 'Total Baki: ₹' + grandTotal;
   if (topVal) topVal.textContent = '₹' + grandTotal;
   if (navBaki) navBaki.textContent = '₹' + grandTotal;
-  if (topCount) topCount.textContent = customers.length + ' customer(s) pending';
+  if (topCount) topCount.textContent = customers.length + ' customer(s)';
 
   if (!customers.length) {
     bakiWrap.innerHTML = '<p style="color:var(--muted);font-size:13px;">अभी किसी कस्टमर पर कोई बकाया नहीं है / All accounts clear!</p>';
@@ -401,4 +376,13 @@ window.alertWaitlistForAppt = async function (apptId) {
   var wl = wlRes.data || [];
   if (wl.length) {
     var w = wl[0];
-    var ph = String(w.customer_phone || ''
+    var ph = String(w.customer_phone || '').replace(/\D/g, '');
+    if (ph.length === 10) ph = '91' + ph;
+    var msg = encodeURIComponent('Good news ' + w.customer_name + '! A slot just opened up at GENT & CO on ' + dt + '. Book now: https://gent-co.vercel.app');
+    await sb.from('waitlist').update({ status: 'notified' }).eq('id', w.id);
+    if (confirm('Slot opened on ' + dt + '! ' + w.customer_name + ' (' + w.customer_phone + ') is waiting. Send WhatsApp notification now?')) {
+      window.open('https://wa.me/' + ph + '?text=' + msg, '_blank');
+    }
+  }
+};
+      
