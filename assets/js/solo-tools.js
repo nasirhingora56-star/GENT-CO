@@ -2,6 +2,34 @@ window.refreshSoloTools = async function () {
   const ovTab = document.getElementById('tab-overview');
   if (!ovTab) return;
 
+  // 0. TOP STICKY NAVIGATION & QUICK JUMP BAR
+  if (!document.getElementById('gentTopQuickNav')) {
+    const navBar = document.createElement('div');
+    navBar.id = 'gentTopQuickNav';
+    navBar.style.cssText = 'position:sticky;top:0;z-index:999;background:#1F130C;border-bottom:2px solid #C5A059;padding:10px 14px;display:flex;gap:8px;overflow-x:auto;align-items:center;box-shadow:0 6px 18px rgba(0,0,0,0.25);';
+    navBar.innerHTML = `
+      <span style="font-family:Georgia,serif;color:#C5A059;font-weight:700;letter-spacing:2px;margin-right:6px;white-space:nowrap;">GENT & CO</span>
+      <button type="button" class="g-nav-btn active" data-view="all" style="background:#C5A059;color:#1F130C;border:none;padding:7px 13px;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">📊 Dashboard</button>
+      <button type="button" class="g-nav-btn" data-view="bookings" style="background:#2B1B12;color:#F7F3EB;border:1px solid #5C4535;padding:7px 13px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">📅 Booking Management</button>
+      <button type="button" class="g-nav-btn" data-view="walkin" style="background:#2B1B12;color:#F7F3EB;border:1px solid #5C4535;padding:7px 13px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">⚡ Walk-In & Waitlist</button>
+      <button type="button" class="g-nav-btn" data-view="baki" style="background:#2B1B12;color:#FCA5A5;border:1px solid #991B1B;padding:7px 13px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">📒 Udhaar Khata (<span id="navBakiAmt">₹0</span>)</button>
+      <a href="token.html" target="_blank" style="margin-left:auto;background:#10B981;color:#111;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:800;text-decoration:none;white-space:nowrap;">📺 Live TV Screen</a>
+    `;
+    document.body.insertBefore(navBar, document.body.firstChild);
+
+    navBar.querySelectorAll('.g-nav-btn').forEach(btn => {
+      btn.onclick = () => {
+        navBar.querySelectorAll('.g-nav-btn').forEach(b => {
+          b.style.background = '#2B1B12';
+          b.style.color = b.dataset.view === 'baki' ? '#FCA5A5' : '#F7F3EB';
+        });
+        btn.style.background = '#C5A059';
+        btn.style.color = '#1F130C';
+        applyTopNavView(btn.dataset.view);
+      };
+    });
+  }
+
   // 1. TOP SUMMARY STAT CARD FOR MARKET BAKI
   const statsGrid = ovTab.querySelector('.stats-grid, .grid-stats') || document.getElementById('todayRev')?.closest('div')?.parentElement;
   if (statsGrid && !document.getElementById('topBakiStatCard')) {
@@ -9,6 +37,8 @@ window.refreshSoloTools = async function () {
     bStat.id = 'topBakiStatCard';
     bStat.className = statsGrid.firstElementChild ? statsGrid.firstElementChild.className : 'stat-card card';
     bStat.style.borderLeft = '4px solid #B00020';
+    bStat.style.cursor = 'pointer';
+    bStat.onclick = () => document.querySelector('.g-nav-btn[data-view="baki"]')?.click();
     bStat.innerHTML = `
       <div style="font-size:11px;font-weight:700;letter-spacing:1px;color:#991B1B;text-transform:uppercase;">MARKET BAKI (उधार)</div>
       <div id="topBakiVal" style="font-family:Georgia,serif;font-size:28px;font-weight:700;color:#991B1B;margin-top:4px;">₹0</div>
@@ -67,11 +97,12 @@ window.refreshSoloTools = async function () {
 
     // 4. PRIORITY WAITLIST CARD
     const waitCard = document.createElement('div');
+    waitCard.id = 'soloWaitlistCard';
     waitCard.className = 'card';
     waitCard.innerHTML = `<h3>🔔 Priority Waitlist</h3><div id="waitlistTableWrap"></div>`;
     ovTab.appendChild(waitCard);
 
-    // Walk-In Handler (Normal booking, NOT marked as Baki unless clicked)
+    // Walk-In Handler
     document.getElementById('wkSaveBtn').onclick = async () => {
       const btn = document.getElementById('wkSaveBtn');
       const stMsg = document.getElementById('wkStatusMsg');
@@ -132,7 +163,7 @@ window.refreshSoloTools = async function () {
       loadData();
     };
 
-    // Smart Baki Handler (Tagged with BK- booking_code so only real Udhaar shows)
+    // Smart Baki Handler
     document.getElementById('bkAddBtn').onclick = async () => {
       const btn = document.getElementById('bkAddBtn');
       const stMsg = document.getElementById('bkStatusMsg');
@@ -216,6 +247,46 @@ window.refreshSoloTools = async function () {
   }
 };
 
+function applyTopNavView(view) {
+  const ovTab = document.getElementById('tab-overview');
+  const walkCard = document.getElementById('soloQuickWalkinCard');
+  const todayCard = document.getElementById('todayList')?.closest('.card');
+  const bakiCard = document.getElementById('soloBakiLedgerCard');
+  const waitCard = document.getElementById('soloWaitlistCard');
+
+  // Click existing overview tab if user had switched to another tab in admin.html
+  const origOvBtn = document.querySelector('[data-tab="overview"], [onclick*="overview"]');
+  if (origOvBtn) origOvBtn.click();
+
+  if (view === 'all') {
+    if (walkCard) walkCard.style.display = '';
+    if (todayCard) todayCard.style.display = '';
+    if (bakiCard) bakiCard.style.display = '';
+    if (waitCard) waitCard.style.display = '';
+  } else if (view === 'bookings') {
+    const origBkBtn = document.querySelector('[data-tab="appointments"], [data-tab="bookings"], [onclick*="appointments"], [onclick*="bookings"]');
+    if (origBkBtn) {
+      origBkBtn.click();
+    } else {
+      if (walkCard) walkCard.style.display = 'none';
+      if (bakiCard) bakiCard.style.display = 'none';
+      if (waitCard) waitCard.style.display = 'none';
+      if (todayCard) todayCard.style.display = '';
+    }
+  } else if (view === 'walkin') {
+    if (walkCard) walkCard.style.display = '';
+    if (waitCard) waitCard.style.display = '';
+    if (todayCard) todayCard.style.display = 'none';
+    if (bakiCard) bakiCard.style.display = 'none';
+  } else if (view === 'baki') {
+    if (bakiCard) bakiCard.style.display = '';
+    if (walkCard) walkCard.style.display = 'none';
+    if (todayCard) todayCard.style.display = 'none';
+    if (waitCard) waitCard.style.display = 'none';
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 async function getOrCreateCustomer(name, phone) {
   let customerId = null;
   if (phone && phone !== '0000000000') {
@@ -238,16 +309,15 @@ function renderSmartBakiSummary() {
   const totalBadge = document.getElementById('totalBakiBadge');
   const topVal = document.getElementById('topBakiVal');
   const topCount = document.getElementById('topBakiCustCount');
+  const navBaki = document.getElementById('navBakiAmt');
   if (!bakiWrap) return;
 
-  // Only include real Baki entries (booking_code starts with BK- or notes has [BAKI])
   const realBakiList = (allAppts || []).filter(a =>
     a.payment_status === 'unpaid' &&
     a.status !== 'cancelled' &&
     (String(a.booking_code || '').startsWith('BK-') || String(a.notes || '').includes('[BAKI]'))
   );
 
-  // Group by Customer Name + Phone for Smart Summary
   const grouped = {};
   let grandTotal = 0;
 
@@ -272,6 +342,7 @@ function renderSmartBakiSummary() {
 
   if (totalBadge) totalBadge.textContent = `Total Baki: ₹${grandTotal}`;
   if (topVal) topVal.textContent = `₹${grandTotal}`;
+  if (navBaki) navBaki.textContent = `₹${grandTotal}`;
   if (topCount) topCount.textContent = `${customers.length} customer(s) pending`;
 
   if (!customers.length) {
@@ -324,26 +395,3 @@ function renderSmartBakiSummary() {
 
 window.clearCustomerBaki = async function (idsEncoded, name, total) {
   if (!confirm(`${name} का पूरा बकाया ₹${total} मिल गया है?`)) return;
-  const ids = JSON.parse(decodeURIComponent(idsEncoded));
-  const { error } = await sb.from('appointments').update({ payment_status: 'paid' }).in('id', ids);
-  if (error) return alert('Error: ' + error.message);
-  loadData();
-};
-
-window.alertWaitlistForAppt = async function (apptId) {
-  const appt = (allAppts || []).find(a => a.id === apptId);
-  const dt = appt ? getApptDate(appt) : '';
-  if (!dt) return;
-  const { data: wl } = await sb.from('waitlist').select('*').eq('preferred_date', dt).eq('status', 'waiting').order('created_at').limit(1);
-  if (wl && wl.length) {
-    const w = wl[0];
-    let ph = String(w.customer_phone || '').replace(/\D/g, '');
-    if (ph.length === 10) ph = '91' + ph;
-    const msg = encodeURIComponent(`Good news ${w.customer_name}! A slot just opened up at GENT & CO on ${dt}. Book now: https://gent-co.vercel.app`);
-    await sb.from('waitlist').update({ status: 'notified' }).eq('id', w.id);
-    if (confirm(`Slot opened on ${dt}! ${w.customer_name} (${w.customer_phone}) is waiting. Send WhatsApp notification now?`)) {
-      window.open(`https://wa.me/${ph}?text=${msg}`, '_blank');
-    }
-  }
-};
-      
