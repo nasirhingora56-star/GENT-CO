@@ -4,25 +4,23 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GENT & CO | Studio Command</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
-    :root { --dark:#2B1B12; --soft:#3D281C; --cream:#F7F3EB; --gold:#C5A059; --gold-dark:#8C6D3F; --text:#22160F; --muted:#6E5D52; --border:#E5DDD0; }
+    :root { --dark:#2B1B12; --soft:#3D281C; --cream:#F7F3EB; --gold:#C5A059; --text:#22160F; --muted:#6E5D52; --border:#E5DDD0; }
     * { box-sizing:border-box; margin:0; padding:0; }
     body { font-family:'Plus Jakarta Sans',sans-serif; background:var(--cream); color:var(--text); line-height:1.5; }
     h1,h2,h3 { font-family:'Cormorant Garamond',Georgia,serif; font-weight:700; }
     .login-wrap { min-height:100vh; background:var(--dark); display:flex; align-items:center; justify-content:center; padding:20px; }
-    .login-card { background:#FFF; width:100%; max-width:410px; padding:40px 30px; border-radius:16px; border-top:4px solid var(--gold); box-shadow:0 20px 50px rgba(0,0,0,0.35); }
+    .login-card { background:#FFF; width:100%; max-width:410px; padding:40px 30px; border-radius:16px; border-top:4px solid var(--gold); }
     .login-card h1 { text-align:center; font-size:32px; letter-spacing:3px; color:var(--dark); margin-bottom:6px; }
     .subtitle { text-align:center; font-size:13px; color:var(--muted); margin-bottom:26px; }
     .fg { margin-bottom:14px; }
     label { display:block; font-size:13px; font-weight:600; margin-bottom:6px; }
-    input, select { width:100%; padding:11px 14px; border:1px solid #D5CBBF; border-radius:8px; font-size:14px; font-family:inherit; background:#FAF8F5; }
+    input, select { width:100%; padding:11px 14px; border:1px solid #D5CBBF; border-radius:8px; font-size:14px; background:#FAF8F5; }
     .btn { background:var(--dark); color:#FFF; border:none; padding:13px 20px; border-radius:8px; font-size:13px; font-weight:700; letter-spacing:1px; cursor:pointer; text-decoration:none; display:inline-block; text-align:center; }
-    .btn-sec { background:#FFF; color:var(--dark); border:1px solid var(--dark); padding:10px 18px; border-radius:8px; font-size:12px; font-weight:700; letter-spacing:0.8px; cursor:pointer; text-decoration:none; display:inline-block; }
+    .btn-sec { background:#FFF; color:var(--dark); border:1px solid var(--dark); padding:10px 18px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; text-decoration:none; display:inline-block; }
     .btn-danger { background:#9E2A2B; color:#FFF; border:none; padding:6px 12px; border-radius:6px; font-size:12px; cursor:pointer; }
     .full { width:100%; }
     .err { background:#FEE2E2; color:#991B1B; padding:10px; border-radius:8px; font-size:13px; margin-bottom:12px; font-weight:600; }
@@ -60,7 +58,7 @@
     <div class="fg"><label>Owner Email</label><input type="email" id="em" value="nasirhingora56@gmail.com" /></div>
     <div class="fg"><label>Password</label><input type="password" id="pw" value="Gent@2026" /></div>
     <div id="errBox" class="err" style="display:none;"></div>
-    <button type="button" id="signBtn" class="btn full" onclick="doLogin()">SIGN IN TO STUDIO</button>
+    <button type="button" id="signBtn" class="btn full">SIGN IN TO STUDIO</button>
     <div style="text-align:center; margin-top:16px;"><a href="index.html" style="color:#8C6D3F; font-size:13px; font-weight:600; text-decoration:none;">← Back to Customer Website</a></div>
   </div>
 </section>
@@ -70,32 +68,24 @@
     <h1>GENT & CO</h1>
     <span>STUDIO COMMAND</span>
     <nav>
-      <button type="button" class="nav-tab active" onclick="openTab('overview', this)">Dashboard Overview</button>
-      <button type="button" class="nav-tab" onclick="openTab('bookings', this)">Booking Management</button>
-      <button type="button" class="nav-tab" onclick="openTab('calendar', this)">Calendar & Block Slots</button>
-      <button type="button" class="nav-tab" onclick="openTab('services', this)">Services & Pricing</button>
-      <button type="button" class="nav-tab" onclick="openTab('customers', this)">Customer CRM</button>
-      <button type="button" class="nav-tab" onclick="openTab('payments', this)">Payments & Reports</button>
-      <button type="button" class="nav-tab" onclick="openTab('settings', this)">Studio Settings</button>
-      <button type="button" class="nav-tab" onclick="openTab('qrcode', this)">Studio QR</button>
+      <button type="button" class="nav-tab active" data-t="overview">Dashboard Overview</button>
+      <button type="button" class="nav-tab" data-t="bookings">Booking Management</button>
+      <button type="button" class="nav-tab" data-t="calendar">Calendar & Block Slots</button>
+      <button type="button" class="nav-tab" data-t="services">Services & Pricing</button>
+      <button type="button" class="nav-tab" data-t="customers">Customer CRM</button>
+      <button type="button" class="nav-tab" data-t="payments">Payments & Reports</button>
+      <button type="button" class="nav-tab" data-t="settings">Studio Settings</button>
+      <button type="button" class="nav-tab" data-t="qrcode">Studio QR</button>
     </nav>
-    <button type="button" class="btn-sec full" style="background:transparent; color:#FFF; border-color:rgba(255,255,255,0.35);" onclick="doLogout()">SIGN OUT</button>
+    <button type="button" id="outBtn" class="btn-sec full" style="background:transparent; color:#FFF; border-color:rgba(255,255,255,0.35);">SIGN OUT</button>
   </header>
 
   <main>
-    <!-- 1. OVERVIEW -->
     <section id="tab-overview" class="tab">
       <div class="top-bar">
-        <div>
-          <h2>Dashboard Overview</h2>
-          <p id="ownerLabel" style="color:var(--muted); font-size:14px;">Signed in as GENT & CO Owner (nasirhingora56@gmail.com)</p>
-        </div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <button type="button" class="btn-sec" onclick="loadData()">↻ REFRESH LIVE DATA</button>
-          <a href="index.html" target="_blank" class="btn-sec">VIEW LIVE WEBSITE</a>
-        </div>
+        <div><h2>Dashboard Overview</h2><p id="ownerLabel" style="color:var(--muted); font-size:14px;">Signed in as GENT & CO Owner</p></div>
+        <div style="display:flex; gap:10px;"><button type="button" id="refBtn" class="btn-sec">↻ REFRESH LIVE DATA</button><a href="index.html" target="_blank" class="btn-sec">VIEW LIVE WEBSITE</a></div>
       </div>
-
       <div class="kpi-grid">
         <div class="kpi"><span>TODAY'S APPOINTMENTS</span><strong id="kToday">0</strong></div>
         <div class="kpi"><span>TODAY'S REVENUE</span><strong id="kTodayRev">₹0</strong></div>
@@ -105,38 +95,23 @@
         <div class="kpi"><span>COMPLETED</span><strong id="kDone">0</strong></div>
         <div class="kpi"><span>CANCELLED</span><strong id="kCanc">0</strong></div>
       </div>
-
-      <div class="card">
-        <h3>Today's Schedule</h3>
-        <div id="todayList"></div>
-      </div>
+      <div class="card"><h3>Today's Schedule</h3><div id="todayList"></div></div>
     </section>
 
-    <!-- 2. BOOKINGS -->
     <section id="tab-bookings" class="tab" style="display:none;">
-      <div class="top-bar">
-        <div><h2>Booking Management</h2><p style="color:var(--muted); font-size:14px;">All studio bookings and walk-ins</p></div>
-        <button type="button" class="btn-sec" onclick="loadData()">↻ REFRESH</button>
-      </div>
+      <div class="top-bar"><h2>Booking Management</h2></div>
       <div class="card">
         <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-          <input type="date" id="fDate" style="max-width:180px;" oninput="renderBookings()" />
-          <select id="fStatus" style="max-width:180px;" onchange="renderBookings()">
-            <option value="all">All Statuses</option>
-            <option value="confirmed">Confirmed</option>
-            <option value="pending">Pending</option>
-            <option value="completed">Completed</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
-          <input type="text" id="fSearch" placeholder="Search name, phone, code..." style="max-width:220px;" oninput="renderBookings()" />
+          <input type="date" id="fDate" style="max-width:180px;" />
+          <select id="fStatus" style="max-width:180px;"><option value="all">All Statuses</option><option value="confirmed">Confirmed</option><option value="pending">Pending</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select>
+          <input type="text" id="fSearch" placeholder="Search name, phone, code..." style="max-width:220px;" />
         </div>
         <div id="bookingsList"></div>
       </div>
     </section>
 
-    <!-- 3. CALENDAR & BLOCK SLOTS -->
     <section id="tab-calendar" class="tab" style="display:none;">
-      <div class="top-bar"><div><h2>Calendar & Block Slots</h2><p style="color:var(--muted); font-size:14px;">Block breaks or holidays</p></div></div>
+      <div class="top-bar"><h2>Calendar & Block Slots</h2></div>
       <div class="card">
         <h3>Block Time / Holiday</h3>
         <div class="grid-form">
@@ -145,15 +120,14 @@
           <div class="fg"><label>Start</label><input type="time" id="bStart" value="13:00" /></div>
           <div class="fg"><label>End</label><input type="time" id="bEnd" value="14:00" /></div>
           <div class="fg"><label>Reason</label><input type="text" id="bReason" placeholder="Lunch Break" /></div>
-          <button type="button" class="btn" onclick="addBlock()">BLOCK SLOT</button>
+          <button type="button" id="addBlockBtn" class="btn">BLOCK SLOT</button>
         </div>
       </div>
       <div class="card"><h3>Blocked Slots</h3><div id="blocksList"></div></div>
     </section>
 
-    <!-- 4. SERVICES & PRICING -->
     <section id="tab-services" class="tab" style="display:none;">
-      <div class="top-bar"><div><h2>Services & Pricing</h2><p style="color:var(--muted); font-size:14px;">Manage salon menu rates</p></div></div>
+      <div class="top-bar"><h2>Services & Pricing</h2></div>
       <div class="card">
         <h3>Add New Service</h3>
         <div class="grid-form">
@@ -161,30 +135,24 @@
           <div class="fg"><label>Price (₹)</label><input type="number" id="sPrice" placeholder="300" /></div>
           <div class="fg"><label>Duration (Mins)</label><input type="number" id="sDur" value="30" /></div>
           <div class="fg"><label>Description</label><input type="text" id="sDesc" placeholder="Scissor & clipper cut" /></div>
-          <button type="button" class="btn" onclick="addService()">ADD SERVICE</button>
+          <button type="button" id="addSvcBtn" class="btn">ADD SERVICE</button>
         </div>
       </div>
       <div class="card"><h3>Service Catalog</h3><div id="servicesList"></div></div>
     </section>
 
-    <!-- 5. CUSTOMER CRM -->
     <section id="tab-customers" class="tab" style="display:none;">
-      <div class="top-bar"><div><h2>Customer CRM</h2><p style="color:var(--muted); font-size:14px;">Client visit history & spend</p></div></div>
+      <div class="top-bar"><h2>Customer CRM</h2></div>
       <div class="card"><div id="customersList"></div></div>
     </section>
 
-    <!-- 6. PAYMENTS & REPORTS -->
     <section id="tab-payments" class="tab" style="display:none;">
-      <div class="top-bar">
-        <div><h2>Payments & Reports</h2><p style="color:var(--muted); font-size:14px;">Completed UPI & Cash payments</p></div>
-        <button type="button" class="btn-sec" onclick="exportCSV()">EXPORT CSV REPORT</button>
-      </div>
+      <div class="top-bar"><h2>Payments & Reports</h2><button type="button" id="csvBtn" class="btn-sec">EXPORT CSV</button></div>
       <div class="card"><div id="paymentsList"></div></div>
     </section>
 
-    <!-- 7. STUDIO SETTINGS -->
     <section id="tab-settings" class="tab" style="display:none;">
-      <div class="top-bar"><div><h2>Studio Settings</h2><p style="color:var(--muted); font-size:14px;">Configure studio hours, holiday & WhatsApp</p></div></div>
+      <div class="top-bar"><h2>Studio Settings</h2></div>
       <div class="card">
         <div class="grid-form">
           <div class="fg"><label>Opening Time</label><select id="setOpen"><option value="07:00">07:00</option><option value="08:00">08:00</option><option value="09:00">09:00</option><option value="10:00">10:00</option></select></div>
@@ -192,17 +160,13 @@
           <div class="fg"><label>Weekly Holiday</label><select id="setHol"><option value="6">Saturday</option><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="-1">None</option></select></div>
           <div class="fg"><label>WhatsApp (with 91)</label><input type="text" id="setWa" placeholder="916353088311" /></div>
           <div class="fg"><label>Studio Address</label><input type="text" id="setAddr" placeholder="Jam Rojivada, Gujarat" /></div>
-          <button type="button" class="btn" onclick="saveSettings()">SAVE SETTINGS</button>
+          <button type="button" id="saveSetBtn" class="btn">SAVE SETTINGS</button>
         </div>
       </div>
     </section>
 
-    <!-- 8. STUDIO QR -->
     <section id="tab-qrcode" class="tab" style="display:none;">
-      <div class="top-bar">
-        <div><h2>Studio Scan-to-Book QR</h2><p style="color:var(--muted); font-size:14px;">Download & print this QR standee for your salon mirror & reception</p></div>
-        <a href="index.html" target="_blank" class="btn-sec">VIEW LIVE WEBSITE</a>
-      </div>
+      <div class="top-bar"><h2>Studio Scan-to-Book QR</h2><a href="index.html" target="_blank" class="btn-sec">VIEW LIVE WEBSITE</a></div>
       <div class="card" style="text-align:center; max-width:430px; margin:10px auto; border:2px solid #C5A059;">
         <p style="letter-spacing:3px; font-size:11px; color:#8C6D3F; margin-bottom:6px;">GENT & CO</p>
         <h3 style="font-size:24px; margin-bottom:6px;">Scan to Book Your Chair</h3>
@@ -210,8 +174,8 @@
         <div id="qrBox" style="display:inline-block; padding:16px; background:#FFF; border:2px solid #2B1B12; border-radius:12px;"></div>
         <p id="qrUrl" style="font-size:12px; margin-top:12px; font-weight:700;"></p>
         <div style="margin-top:18px; display:flex; gap:10px; justify-content:center;">
-          <button type="button" class="btn" onclick="downloadPoster()">DOWNLOAD QR POSTER</button>
-          <button type="button" class="btn-sec" onclick="window.print()">PRINT</button>
+          <button type="button" id="dlQrBtn" class="btn">DOWNLOAD QR POSTER</button>
+          <button type="button" onclick="window.print()" class="btn-sec">PRINT</button>
         </div>
       </div>
     </section>
@@ -219,69 +183,6 @@
 </div>
 
 <script src="assets/js/config.js"></script>
-<script>
-  const sb = window.supabaseClient || window.supabase.createClient('https://aeqjkkserdrygbhmdpyf.supabase.co', 'sb_publishable_7YoyWjfPmVnHu6HunpKzNg_EGu1d8vF');
-  let allAppts = [], svcMap = {}, settingId = null;
-
-  function fmtINR(v) { return '₹' + Number(v || 0).toLocaleString('en-IN'); }
-  function fmt12(t) { if (!t) return ''; const [hS, mS] = t.split(':'); let h = parseInt(hS, 10); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return `${h}:${mS} ${ap}`; }
-  function todayIST() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); }
-
-  async function doLogin() {
-    const btn = document.getElementById('signBtn'), err = document.getElementById('errBox');
-    err.style.display = 'none'; btn.textContent = 'SIGNING IN...';
-    const { data, error } = await sb.auth.signInWithPassword({ email: document.getElementById('em').value.trim(), password: document.getElementById('pw').value });
-    btn.textContent = 'SIGN IN TO STUDIO';
-    if (error) { err.textContent = error.message; err.style.display = 'block'; return; }
-    if (data && data.session) enterDashboard(data.session.user.email);
-  }
-
-  function enterDashboard(email) {
-    document.getElementById('ownerLabel').textContent = `Signed in as GENT & CO Owner (${email})`;
-    document.getElementById('loginSec').style.display = 'none';
-    document.getElementById('dashWrap').style.display = 'block';
-    makeQR();
-    loadData();
-  }
-
-  async function doLogout() {
-    await sb.auth.signOut();
-    document.getElementById('dashWrap').style.display = 'none';
-    document.getElementById('loginSec').style.display = 'flex';
-  }
-
-  function openTab(name, el) {
-    document.querySelectorAll('.tab').forEach(t => t.style.display = 'none');
-    document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
-    document.getElementById('tab-' + name).style.display = 'block';
-    el.classList.add('active');
-  }
-
-  async function loadData() {
-    const { data: svcs } = await sb.from('services').select('*').order('created_at', { ascending: true });
-    const sList = svcs || [];
-    svcMap = {}; sList.forEach(s => { svcMap[s.id] = s.name; });
-    document.getElementById('servicesList').innerHTML = sList.length ? `<table><thead><tr><th>Service</th><th>Price</th><th>Duration</th><th>Action</th></tr></thead><tbody>${sList.map(s => `<tr><td><strong>${s.name}</strong><br><small>${s.description||''}</small></td><td>${fmtINR(s.price)}</td><td>${s.duration_minutes} mins</td><td><button class="btn-danger" onclick="delSvc('${s.id}')">Delete</button></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No services added.</p>';
-
-    const { data: appts, error: apptErr } = await sb.from('appointments').select('*').order('booking_date', { ascending: false }).order('start_time', { ascending: true });
-    if (apptErr) {
-      document.getElementById('todayList').innerHTML = `<p style="color:#B00020;">Database notice: ${apptErr.message}</p>`;
-      return;
-    }
-    allAppts = appts || [];
-    const today = todayIST(), mPrefix = today.slice(0, 7);
-    const tAppts = allAppts.filter(a => a.booking_date === today && a.status !== 'cancelled');
-
-    document.getElementById('kToday').textContent = tAppts.length;
-    document.getElementById('kTodayRev').textContent = fmtINR(tAppts.filter(a => a.status === 'completed').reduce((s, a) => s + Number(a.total_amount || 0), 0));
-    document.getElementById('kMonthRev').textContent = fmtINR(allAppts.filter(a => (a.booking_date || '').startsWith(mPrefix) && a.status === 'completed').reduce((s, a) => s + Number(a.total_amount || 0), 0));
-    document.getElementById('kTotal').textContent = allAppts.length;
-    document.getElementById('kPend').textContent = allAppts.filter(a => a.status === 'pending' || a.status === 'confirmed').length;
-    document.getElementById('kDone').textContent = allAppts.filter(a => a.status === 'completed').length;
-    document.getElementById('kCanc').textContent = allAppts.filter(a => a.status === 'cancelled').length;
-
-    document.getElementById('todayList').innerHTML = tAppts.length ? `<table><thead><tr><th>Time</th><th>Client</th><th>Service</th><th>Amount</th><th>Status</th></tr></thead><tbody>${tAppts.map(a => `<tr><td>${fmt12(a.start_time)}</td><td><strong>${a.customer_name}</strong><br><small>${a.customer_phone}</small></td><td>${svcMap[a.service_id] || a.service_name || 'Service'}</td><td>${fmtINR(a.total_amount)}</td><td><span class="badge badge-${a.status}">${a.status}</span></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No appointments scheduled for today.</p>';
-    renderBookings();
-
-    const done = allAppts.filter(a => a.status === 'completed');
-    document.getElementById('p
+<script src="assets/js/admin.js"></script>
+</body>
+</html>
