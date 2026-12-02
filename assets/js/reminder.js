@@ -21,12 +21,44 @@
     return new Date(y, m - 1, d, hh, mm, 0);
   }
 
-  // Cancel directly by appointment database ID
-  window.cancelByApptId = async function (apptId, code, guestName, targetElId) {
+  // Check if someone is waiting for the cancelled date and build WhatsApp alert link
+  async function findWaitlistMatch(dateStr, timeStr) {
+    const sb = getSb();
+    if (!sb || !dateStr) return null;
+    const { data } = await sb
+      .from('waitlist')
+      .select('*')
+      .eq('preferred_date', dateStr)
+      .eq('status', 'waiting')
+      .order('created_at', { ascending: true })
+      .limit(1);
+
+    if (!data || !data.length) return null;
+    const w = data[0];
+    let phone = String(w.customer_phone || '').replace(/\D/g, '');
+    if (phone.length === 10) phone = '91' + phone;
+    const slotInfo = timeStr ? ` (${timeStr})` : '';
+    const msg = `Good news ${w.customer_name}! A slot just opened up at *GENT & CO* on *${dateStr}*${slotInfo}. Book now before it fills: https://gent-co.vercel.app`;
+    return {
+      id: w.id,
+      name: w.customer_name,
+      phone: w.customer_phone,
+      waLink: `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+    };
+  }
+
+  window.markWaitlistNotified = async function (waitlistId) {
+    const sb = getSb();
+    if (!sb || !waitlistId) return;
+    await sb.from('waitlist').update({ status: 'notified' }).eq('id', waitlistId);
+  };
+
+  // Cancel directly by appointment ID + check waitlist immediately
+  window.cancelByApptId = async function (apptId, code, guestName, targetElId, apptDate = '', apptTime = '') {
     const targetEl = document.getElementById(targetElId);
     const sb = getSb();
     if (!sb) return;
-    if (targetEl) targetEl.innerHTML = '<span style="color:#8C6D3F;">Cancelling...</span>';
+    if (targetEl) targetEl.innerHTML = '<span style="color:#8C6D3F;">Cancelling & checking waitlist...</span>';
 
     const { error } = await sb
       .from('appointments')
@@ -39,23 +71,27 @@
     }
 
     if (remTimer) clearInterval(remTimer);
+    const waitMatch = await findWaitlistMatch(apptDate, apptTime);
     const waCancelMsg = encodeURIComponent(`Hello GENT & CO, I have cancelled my appointment (ID: ${code}, Name: ${guestName}).`);
+
     if (targetEl) {
       targetEl.innerHTML = `
-        <div style="background:#FEE2E2;color:#991B1B;padding:12px;border-radius:10px;margin-top:8px;">
+        <div style="background:#FEE2E2;color:#991B1B;padding:12px;border-radius:10px;margin-top:8px;text-align:center;">
           <strong>✕ Appointment Cancelled (${code})</strong><br>
           <small>Your slot is now released.</small><br>
-          <a href="https://wa.me/916353088311?text=${waCancelMsg}" target="_blank" style="display:inline-block;margin-top:8px;background:#25D366;color:#111;padding:7px 14px;border-radius:6px;font-size:12px;font-weight:700;text-decoration:none;">Notify Studio on WhatsApp</a>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px;">
+            <a href="https://wa.me/916353088311?text=${waCancelMsg}" target="_blank" style="background:#25D366;color:#111;padding:7px 12px;border-radius:6px;font-size:12px;font-weight:700;text-decoration:none;">Notify Studio</a>
+            ${waitMatch ? `<a href="${waitMatch.waLink}" target="_blank" onclick="window.markWaitlistNotified('${waitMatch.id}')" style="background:#2B1B12;color:#C5A059;padding:7px 12px;border-radius:6px;font-size:12px;font-weight:700;text-decoration:none;">📲 Alert Next Waiting (${waitMatch.name})</a>` : ''}
+          </div>
         </div>
       `;
     }
   };
 
-  // Search all active bookings using ONLY 10-digit Mobile Number
   async function findBookingsByMobile(rawPhone, statusTargetEl) {
     const sb = getSb();
     if (!sb) {
-      statusTargetEl.innerHTML = '<span style="color:#B00020;">Database connecting... Please try again in 2 seconds.</span>';
+      statusTargetEl.innerHTML = '<span style="color:#B00020;">Database connecting... Try again in 2 seconds.</span>';
       return;
     }
     const cleanPhone = rawPhone.replace(/\D/g, '').slice(-10);
@@ -99,10 +135,80 @@
             <div style="font-size:13px;font-weight:700;color:#2B1B12;">${name} • ${code}</div>
             <div style="font-size:12px;color:#6E5D52;">${dt} ${tm ? 'at ' + tm : ''}</div>
           </div>
-          <button type="button" onclick="if(confirm('Cancel booking ${code}?')) window.cancelByApptId('${a.id}','${code}','${name.replace(/'/g, '')}','${boxId}')" style="background:#9E2A2B;color:#FFF;border:none;padding:9px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">✕ CANCEL</button>
+          <button type="button" onclick="if(confirm('Cancel booking ${code}?')) window.cancelByApptId('${a.id}','${code}','${name.replace(/'/g, '')}','${boxId}','${dt}','${tm}')" style="background:#9E2A2B;color:#FFF;border:none;padding:9px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">✕ CANCEL</button>
         </div>
       `;
     }).join('');
+  }
+
+  // --- Auto-Show Waitlist Form When "No available slots remaining" Appears ---
+  function watchNoSlotsWaitlist() {
+    const pageText = document.body.innerText || '';
+    const hasNoSlots = pageText.includes('No available slots remaining');
+    const existingBox = document.getElementById('gentWaitlistBox');
+
+    if (!hasNoSlots) {
+      if (existingBox) existingBox.remove();
+      return;
+    }
+    if (existingBox) return;
+
+    const paragraphs = document.querySelectorAll('p, div, span');
+    let targetMsgEl = null;
+    for (const el of paragraphs) {
+      if (el.children.length === 0 && (el.textContent || '').includes('No available slots remaining')) {
+        targetMsgEl = el;
+        break;
+      }
+    }
+    if (!targetMsgEl) return;
+
+    const dateInput = document.querySelector('input[type="date"]');
+    const defaultDate = dateInput ? dateInput.value : new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+    const box = document.createElement('div');
+    box.id = 'gentWaitlistBox';
+    box.style.cssText = 'margin-top:14px;padding:16px;background:#2B1B12;color:#FFF;border:2px solid #C5A059;border-radius:12px;text-align:center;';
+    box.innerHTML = `
+      <div style="font-size:11px;letter-spacing:1.8px;color:#C5A059;font-weight:700;text-transform:uppercase;">🔔 SLOT FULL? JOIN WAITLIST</div>
+      <p style="font-size:12px;color:#E5DDD0;margin:4px 0 12px;">Get instant WhatsApp alert if someone cancels for this date</p>
+      <div style="display:grid;gap:8px;max-width:340px;margin:0 auto;">
+        <input type="text" id="wlName" placeholder="Your Full Name" style="padding:10px;border-radius:8px;border:none;font-size:13px;" />
+        <input type="tel" id="wlPhone" maxlength="10" placeholder="10-digit WhatsApp Number" style="padding:10px;border-radius:8px;border:none;font-size:13px;" />
+        <input type="date" id="wlDate" value="${defaultDate}" style="padding:10px;border-radius:8px;border:none;font-size:13px;" />
+        <button type="button" id="wlSubmitBtn" style="background:#C5A059;color:#2B1B12;border:none;padding:11px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">NOTIFY ME ON WHATSAPP WHEN FREE</button>
+      </div>
+      <div id="wlStatusMsg" style="margin-top:8px;font-size:12px;"></div>
+    `;
+    targetMsgEl.parentElement.insertBefore(box, targetMsgEl.nextSibling);
+
+    document.getElementById('wlSubmitBtn').onclick = async () => {
+      const sb = getSb();
+      const name = document.getElementById('wlName').value.trim();
+      const phone = document.getElementById('wlPhone').value.replace(/\D/g, '').slice(-10);
+      const pDate = document.getElementById('wlDate').value;
+      const stEl = document.getElementById('wlStatusMsg');
+
+      if (!name || phone.length < 10 || !pDate) {
+        stEl.innerHTML = '<span style="color:#FCA5A5;">Please enter Name, 10-digit WhatsApp & Date.</span>';
+        return;
+      }
+      stEl.innerHTML = '<span style="color:#FDE68A;">Adding to priority waitlist...</span>';
+      const { error } = await sb.from('waitlist').insert([{
+        customer_name: name,
+        customer_phone: phone,
+        preferred_date: pDate,
+        status: 'waiting'
+      }]);
+
+      if (error) {
+        stEl.innerHTML = `<span style="color:#FCA5A5;">Error: ${error.message}</span>`;
+        return;
+      }
+      stEl.innerHTML = `<strong style="color:#6EE7B7;">✓ Added to Waitlist!</strong><br><span style="color:#E5DDD0;">We will send a WhatsApp alert to ${phone} as soon as a slot opens on ${pDate}.</span>`;
+      document.getElementById('wlName').value = '';
+      document.getElementById('wlPhone').value = '';
+    };
   }
 
   function injectLiveReminder(waBtn) {
@@ -202,7 +308,6 @@
     }, 1000);
   }
 
-  // --- Mobile-Only Cancel Box at Bottom of Website ---
   function injectCancelBar() {
     if (document.getElementById('gentCancelBar')) return;
     const bar = document.createElement('section');
@@ -230,6 +335,7 @@
   if (document.readyState !== 'loading') injectCancelBar();
 
   setInterval(() => {
+    watchNoSlotsWaitlist();
     const btns = document.querySelectorAll('a, button');
     for (const el of btns) {
       if ((el.textContent || '').toUpperCase().includes('SEND CONFIRMATION ON WHATSAPP')) {
@@ -239,4 +345,4 @@
     }
   }, 500);
 })();
-      
+        
