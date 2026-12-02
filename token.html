@@ -14,7 +14,6 @@
       --gold: #C5A059;
       --cream: #F7F3EB;
       --muted: #B8A99A;
-      --green: #10B981;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -27,7 +26,6 @@
       padding: 18px 22px;
       gap: 16px;
     }
-    /* Top Header */
     header {
       display: flex;
       justify-content: space-between;
@@ -43,7 +41,6 @@
     .clock-time { font-size: 26px; font-weight: 700; color: var(--cream); letter-spacing: 1px; }
     .clock-date { font-size: 12px; color: var(--gold); font-weight: 600; }
 
-    /* Main 3-Column Layout */
     .dashboard-grid {
       display: grid;
       grid-template-columns: 1.25fr 1.1fr 0.75fr;
@@ -65,7 +62,6 @@
       box-shadow: 0 12px 30px rgba(0,0,0,0.45);
     }
 
-    /* Left: Now Serving */
     .now-panel {
       border: 2.5px solid var(--gold);
       background: radial-gradient(circle at top, #332015, var(--card));
@@ -115,7 +111,6 @@
     }
     .wait-summary strong { display: block; font-size: 20px; color: var(--cream); margin-top: 2px; }
 
-    /* Middle: Next Queue */
     .sec-head {
       font-size: 14px;
       letter-spacing: 2px;
@@ -152,7 +147,6 @@
     .q-time { font-size: 15px; font-weight: 700; color: var(--cream); }
     .q-est { font-size: 11px; color: #6EE7B7; margin-top: 2px; }
 
-    /* Right: Scan QR & Studio Info */
     .qr-panel { text-align: center; align-items: center; }
     .qr-frame {
       background: #FFF;
@@ -173,7 +167,6 @@
     }
     .info-list strong { color: var(--cream); }
 
-    /* Bottom: Live Menu & Rates Strip */
     .rate-strip {
       background: var(--card);
       border: 1px solid #4A3525;
@@ -219,7 +212,6 @@
   </header>
 
   <div class="dashboard-grid">
-    <!-- Left: Current Chair -->
     <div class="panel now-panel">
       <div class="status-pill" id="chairBadge">● अभी कुर्सी पर / NOW SERVING</div>
       <div>
@@ -234,7 +226,6 @@
       </div>
     </div>
 
-    <!-- Middle: Upcoming Queue -->
     <div class="panel">
       <div class="sec-head">
         <span>अगला नंबर / NEXT IN QUEUE</span>
@@ -245,7 +236,6 @@
       </div>
     </div>
 
-    <!-- Right: QR & Studio Hours -->
     <div class="panel qr-panel">
       <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1.5px;">SCAN TO BOOK SEAT</div>
       <div class="qr-frame" id="displayQr"></div>
@@ -259,7 +249,6 @@
     </div>
   </div>
 
-  <!-- Bottom: Live Service Rate Card -->
   <div class="rate-strip">
     <div class="rate-label">✂️ SERVICES & RATES</div>
     <div class="rate-items" id="rateItems">Loading services...</div>
@@ -269,8 +258,21 @@
     const sb = window.supabase.createClient('https://aeqjkkserdrygbhmdpyf.supabase.co', 'sb_publishable_7YoyWjfPmVnHu6HunpKzNg_EGu1d8vF');
     let lastServingId = null;
 
-    function todayIST() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); }
-    function getDate(a) { return a.appointment_date || a.booking_date || a.date || (a.created_at || '').slice(0, 10); }
+    function todayIST() {
+      const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function normalizeDate(raw) {
+      if (!raw) return '';
+      const s = String(raw).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+      if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+      return s.slice(0, 10);
+    }
+
+    function getDate(a) { return normalizeDate(a.appointment_date || a.booking_date || a.date || a.created_at); }
     function getTime(a) { return a.appointment_time || a.start_time || a.time_slot || ''; }
     function fmt12(t) {
       if (!t) return '';
@@ -296,7 +298,6 @@
       } catch (e) {}
     }
 
-    // Generate QR Code
     if (typeof QRCode !== 'undefined') {
       new QRCode(document.getElementById('displayQr'), {
         text: window.location.origin + '/',
@@ -316,7 +317,6 @@
     async function loadLiveBoard() {
       updateClock();
 
-      // 1. Fetch Services for Name Mapping & Bottom Rate Card
       const { data: svcs } = await sb.from('services').select('*').order('created_at', { ascending: true });
       const svcMap = {};
       const durMap = {};
@@ -329,14 +329,17 @@
         ? svcs.map(s => `<div class="rate-chip">${s.name} (${s.duration_minutes}m) <span>₹${s.price}</span></div>`).join('')
         : '<div class="rate-chip">Haircut & Grooming</div>';
 
-      // 2. Fetch Studio Hours
       const { data: st } = await sb.from('salon_settings').select('*').limit(1).single();
       if (st && st.opening_time && st.closing_time) {
         document.getElementById('stHours').textContent = `${fmt12(st.opening_time.slice(0,5))} – ${fmt12(st.closing_time.slice(0,5))}`;
       }
 
-      // 3. Fetch Today's Appointments
-      const { data: appts } = await sb.from('appointments').select('*').order('created_at', { ascending: true });
+      const { data: appts, error } = await sb.from('appointments').select('*').order('created_at', { ascending: true });
+      if (error) {
+        document.getElementById('nowName').textContent = 'DB Error: ' + error.message;
+        return;
+      }
+
       const today = todayIST();
       const todayAll = (appts || []).filter(a => getDate(a) === today && a.status !== 'cancelled');
 
@@ -372,7 +375,6 @@
       document.getElementById('nowService').textContent = `${current.svcTitle} • ${fmt12(getTime(current))}`;
 
       const waiting = activeQueue.slice(1);
-      const totalWaitMins = activeQueue.slice(0, -1).reduce((sum, item) => sum + item.svcMins, 0);
       document.getElementById('statEstWait').textContent = waiting.length ? `~${current.svcMins} min` : '0 min';
 
       let cumulativeMins = current.svcMins;
