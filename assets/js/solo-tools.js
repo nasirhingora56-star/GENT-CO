@@ -43,7 +43,7 @@
       bBtn.type = 'button';
       bBtn.id = 'cmdBakiBtn';
       bBtn.className = cls;
-      bBtn.innerHTML = '📒 Udhaar Khata (<span id="navBakiAmt">₹0</span>)';
+      bBtn.innerHTML = '📒 Udhaar • <span id="navBakiAmt">₹0</span>';
       bBtn.onclick = function () {
         dashBtn.click();
         activePage = 'baki';
@@ -136,6 +136,22 @@
     }
   }
 
+  async function resolveCustomerId(name, phone) {
+    if (phone && phone !== '0000000000') {
+      var ex = await sb.from('customers').select('id').eq('phone', phone).limit(1);
+      if (ex.data && ex.data.length) return ex.data[0].id;
+    }
+    var ins = await sb.from('customers').insert([{ full_name: name, phone: phone }]).select('id').single();
+    if (ins.error) {
+      ins = await sb.from('customers').insert([{ name: name, phone: phone }]).select('id').single();
+    }
+    if (ins.data && ins.data.id) return ins.data.id;
+
+    var anyCust = await sb.from('customers').select('id').limit(1);
+    if (anyCust.data && anyCust.data.length) return anyCust.data[0].id;
+    return null;
+  }
+
   function bindSoloEvents() {
     document.getElementById('wkSaveBtn').onclick = async function () {
       var st = document.getElementById('wkStatusMsg');
@@ -146,8 +162,11 @@
       var price = svc ? Number(svc.price) : 0;
       var dur = svc ? Number(svc.duration_minutes || 30) : 30;
       var tm = document.getElementById('wkTime').value || '21:00';
-      var cid = (window.allAppts && window.allAppts.length) ? window.allAppts[0].customer_id : null;
 
+      st.style.color = '#6B5B4E';
+      st.textContent = 'Saving...';
+
+      var cid = await resolveCustomerId(name, phone);
       var res = await sb.from('appointments').insert([{
         customer_id: cid,
         customer_name: name,
@@ -186,8 +205,16 @@
         st.textContent = 'कृपया नाम और बकाया रकम (₹) डालें।';
         return;
       }
-      var cid = (window.allAppts && window.allAppts.length) ? window.allAppts[0].customer_id : null;
+
+      st.style.color = '#6B5B4E';
+      st.textContent = 'Saving...';
+
+      var cid = await resolveCustomerId(name, phone);
       var sid = (window.allServices && window.allServices.length) ? window.allServices[0].id : null;
+      if (!sid) {
+        var sRes = await sb.from('services').select('id').limit(1);
+        if (sRes.data && sRes.data.length) sid = sRes.data[0].id;
+      }
 
       var res = await sb.from('appointments').insert([{
         customer_id: cid,
@@ -302,4 +329,4 @@
   window.refreshSoloTools = initSoloUI;
   setInterval(initSoloUI, 2000);
 })();
-                                       
+    
