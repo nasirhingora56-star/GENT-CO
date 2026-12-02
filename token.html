@@ -439,21 +439,15 @@
         colorLight: '#FFFFFF'
       });
     }
-  </script>
 
-  <script>
-    function getClient() {
-      var u = window.SUPABASE_URL || (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : 'https://aeqjkkserdrygbhmdpyf.supabase.co');
-      var k = window.SUPABASE_ANON_KEY || (typeof SUPABASE_ANON_KEY !== 'undefined' ? SUPABASE_ANON_KEY : 'sb_publishable_7YoyWjfPmVnHu6HunpKzNg_EGu1d8vF');
-      return window.supabase.createClient(u, k);
-    }
+    var liveSb = window.supabaseClient || window.supabase.createClient(
+      window.SUPABASE_URL || 'https://aeqjkkserdrygbhmdpyf.supabase.co',
+      window.SUPABASE_ANON_KEY || window.SUPABASE_KEY || 'sb_publishable_7YoyWjfPmVnHu6HunpKzNg_EGu1d8vF'
+    );
 
     function getTodayIST() {
       var d = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
-      var y = d.getFullYear();
-      var m = String(d.getMonth() + 1).padStart(2, '0');
-      var day = String(d.getDate()).padStart(2, '0');
-      return y + '-' + m + '-' + day;
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     }
 
     function cleanDate(raw) {
@@ -477,71 +471,76 @@
     }
 
     async function refreshLiveDisplay() {
-      try {
-        var client = getClient();
-        var svcRes = await client.from('services').select('*').order('created_at', { ascending: true });
-        var svcs = svcRes.data || [];
-        var svcMap = {};
-        var durMap = {};
-        svcs.forEach(function (s) {
-          svcMap[s.id] = s.name;
-          durMap[s.id] = Number(s.duration_minutes || 30);
+      var svcRes = await liveSb.from('services').select('*').order('created_at', { ascending: true });
+      var svcs = svcRes.data || [];
+      var svcMap = {};
+      var durMap = {};
+      svcs.forEach(function (s) {
+        svcMap[s.id] = s.name;
+        durMap[s.id] = Number(s.duration_minutes || 30);
+      });
+
+      if (svcs.length) {
+        document.getElementById('adServiceGrid').innerHTML = svcs.slice(0, 6).map(function (s) {
+          return '<div class="svc-ad-card"><div><div class="svc-ad-name">' + s.name + '</div><div class="svc-ad-dur">⏱ ' + (s.duration_minutes || 30) + ' mins</div></div><div class="svc-ad-price">₹' + s.price + '</div></div>';
+        }).join('');
+      }
+
+      var stRes = await liveSb.from('salon_settings').select('*').limit(1).single();
+      if (stRes.data && stRes.data.opening_time && stRes.data.closing_time) {
+        document.getElementById('stHours').textContent = to12Hr(stRes.data.opening_time.slice(0, 5)) + ' – ' + to12Hr(stRes.data.closing_time.slice(0, 5));
+      }
+
+      var appRes = await liveSb.from('appointments').select('*').order('created_at', { ascending: true });
+      if (appRes.error) {
+        document.getElementById('nowName').textContent = 'Err: ' + appRes.error.message;
+        return;
+      }
+
+      var appts = appRes.data || [];
+      var today = getTodayIST();
+      var todayAll = appts.filter(function (a) {
+        var dt = cleanDate(a.appointment_date || a.booking_date || a.date || a.created_at);
+        return dt === today && a.status !== 'cancelled';
+      });
+
+      var withTokens = todayAll.map(function (a, idx) {
+        return Object.assign({}, a, {
+          tokenNo: idx + 1,
+          svcTitle: svcMap[a.service_id] || a.service_name || a.service || 'Grooming Session',
+          svcMins: durMap[a.service_id] || 30
         });
+      });
 
-        if (svcs.length) {
-          document.getElementById('adServiceGrid').innerHTML = svcs.slice(0, 6).map(function (s) {
-            return '<div class="svc-ad-card"><div><div class="svc-ad-name">' + s.name + '</div><div class="svc-ad-dur">⏱ ' + (s.duration_minutes || 30) + ' mins</div></div><div class="svc-ad-price">₹' + s.price + '</div></div>';
-          }).join('');
-        }
+      var activeQueue = withTokens.filter(function (a) { return a.status !== 'completed'; });
+      document.getElementById('statTotal').textContent = withTokens.length;
+      document.getElementById('statWaiting').textContent = Math.max(0, activeQueue.length - 1);
+      document.getElementById('queueCountTag').textContent = Math.max(0, activeQueue.length - 1) + ' Waiting';
 
-        var stRes = await client.from('salon_settings').select('*').limit(1).single();
-        if (stRes.data && stRes.data.opening_time && stRes.data.closing_time) {
-          document.getElementById('stHours').textContent = to12Hr(stRes.data.opening_time.slice(0, 5)) + ' – ' + to12Hr(stRes.data.closing_time.slice(0, 5));
-        }
+      if (!activeQueue.length) {
+        document.getElementById('chairBadge').textContent = '● CHAIR AVAILABLE';
+        document.getElementById('nowToken').textContent = 'OPEN';
+        document.getElementById('nowName').textContent = 'सीट खाली है / Chair Free';
+        document.getElementById('nowService').textContent = 'Walk-In Directly';
+        document.getElementById('statEstWait').textContent = '0 min';
+        document.getElementById('nextList').innerHTML = '<p style="color:var(--muted);font-size:14px;">अभी कोई वेटिंग नहीं है / No customers waiting</p>';
+        return;
+      }
 
-        var appRes = await client.from('appointments').select('*').order('created_at', { ascending: true });
-        var appts = appRes.data || [];
-        var today = getTodayIST();
-        var todayAll = appts.filter(function (a) {
-          var dt = cleanDate(a.appointment_date || a.booking_date || a.date || a.created_at);
-          return dt === today && a.status !== 'cancelled';
-        });
+      var current = activeQueue[0];
+      document.getElementById('chairBadge').textContent = '● अभी कुर्सी पर / NOW SERVING';
+      document.getElementById('nowToken').textContent = '#' + current.tokenNo;
+      document.getElementById('nowName').textContent = current.customer_name || current.name || 'Guest';
+      document.getElementById('nowService').textContent = current.svcTitle + ' • ' + to12Hr(current.start_time || current.appointment_time || '');
 
-        var withTokens = todayAll.map(function (a, idx) {
-          return Object.assign({}, a, {
-            tokenNo: idx + 1,
-            svcTitle: svcMap[a.service_id] || a.service_name || a.service || 'Grooming Session',
-            svcMins: durMap[a.service_id] || 30
-          });
-        });
+      var waiting = activeQueue.slice(1);
+      document.getElementById('statEstWait').textContent = waiting.length ? ('~' + current.svcMins + ' min') : '0 min';
 
-        var activeQueue = withTokens.filter(function (a) { return a.status !== 'completed'; });
-        document.getElementById('statTotal').textContent = withTokens.length;
-        document.getElementById('statWaiting').textContent = Math.max(0, activeQueue.length - 1);
-        document.getElementById('queueCountTag').textContent = Math.max(0, activeQueue.length - 1) + ' Waiting';
-
-        if (!activeQueue.length) {
-          document.getElementById('chairBadge').textContent = '● CHAIR AVAILABLE';
-          document.getElementById('nowToken').textContent = 'OPEN';
-          document.getElementById('nowName').textContent = 'सीट खाली है / Chair Free';
-          document.getElementById('nowService').textContent = 'Walk-In Directly';
-          document.getElementById('statEstWait').textContent = '0 min';
-          document.getElementById('nextList').innerHTML = '<p style="color:var(--muted);font-size:14px;">अभी कोई वेटिंग नहीं है / No customers waiting</p>';
-          return;
-        }
-
-        var current = activeQueue[0];
-        document.getElementById('chairBadge').textContent = '● अभी कुर्सी पर / NOW SERVING';
-        document.getElementById('nowToken').textContent = '#' + current.tokenNo;
-        document.getElementById('nowName').textContent = current.customer_name || current.name || 'Guest';
-        document.getElementById('nowService').textContent = current.svcTitle + ' • ' + to12Hr(current.start_time || current.appointment_time || '');
-
-        var waiting = activeQueue.slice(1);
-        document.getElementById('statEstWait').textContent = waiting.length ? ('~' + current.svcMins + ' min') : '0 min';
-
-        var cumMins = current.svcMins;
-        document.getElementById('nextList').innerHTML = waiting.length
-          ? waiting.slice(0, 4).map(function (w) {
-              var est = '~' + cumMins + ' min wait';
-              cumMins += w.svcMins;
-              return '<div class="q-card"><div class="q-left"><div class="q-badge">#' + w.tokenNo + '</div><div><div class="q-name">' + (w.customer_name || w.name || 'Guest') + '</div><div class="q-svc">' + w.svcT
+      var cumMins = current.svcMins;
+      document.getElementById('nextList').innerHTML = waiting.length
+        ? waiting.slice(0, 4).map(function (w) {
+            var est = '~' + cumMins + ' min wait';
+            cumMins += w.svcMins;
+            return '<div class="q-card"><div class="q-left"><div class="q-badge">#' + w.tokenNo + '</div><div><div class="q-name">' + (w.customer_name || w.name || 'Guest') + '</div><div class="q-svc">' + w.svcTitle + '</div></div></div><div class="q-right"><div class="q-time">' + to12Hr(w.start_time || w.appointment_time || '') + '</div><div class="q-est">' + est + '</div></div></div>';
+          }).join('')
+        : '<p
