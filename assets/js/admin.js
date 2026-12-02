@@ -1,5 +1,6 @@
 const sb = window.supabaseClient || window.supabase.createClient('https://aeqjkkserdrygbhmdpyf.supabase.co', 'sb_publishable_7YoyWjfPmVnHu6HunpKzNg_EGu1d8vF');
 let allAppts = [], svcMap = {}, settingId = null;
+const notifiedIds = new Set();
 
 function fmtINR(v) { return '₹' + Number(v || 0).toLocaleString('en-IN'); }
 function fmt12(t) {
@@ -14,11 +15,88 @@ function fmt12(t) {
 }
 function todayIST() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); }
 
-// Smart field getters for any Supabase column naming
 function getApptDate(a) { return a.appointment_date || a.booking_date || a.date || (a.created_at || '').slice(0, 10); }
 function getApptTime(a) { return a.appointment_time || a.start_time || a.time_slot || a.slot_time || ''; }
 function getApptAmt(a) { return Number(a.total_amount ?? a.amount ?? a.price ?? a.service_price ?? 0); }
 function getApptCode(a) { return a.booking_code || a.reference_code || (a.id ? String(a.id).slice(0, 8).toUpperCase() : '-'); }
+
+// --- 10-MINUTE WHATSAPP REMINDER LINK ---
+function buildReminderLink(a) {
+  let phone = String(a.customer_phone || a.phone || '').replace(/\D/g, '');
+  if (phone.length === 10) phone = '91' + phone;
+  const name = a.customer_name || a.name || 'Guest';
+  const svc = svcMap[a.service_id] || a.service_name || a.service || 'Grooming Session';
+  const timeStr = fmt12(getApptTime(a));
+  const msg = `Hello ${name}, gentle reminder from *GENT & CO*! Your *${svc}* appointment is in 10 minutes at *${timeStr}*. Your chair is getting ready!`;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+}
+
+function playBeep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.35);
+  } catch (e) {}
+}
+
+function checkTenMinReminders() {
+  if (!allAppts.length) return;
+  const nowIST = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+  const today = todayIST();
+
+  allAppts.forEach(a => {
+    if (getApptDate(a) !== today) return;
+    if (a.status === 'cancelled' || a.status === 'completed') return;
+    if (notifiedIds.has(a.id)) return;
+
+    const rawTime = getApptTime(a);
+    if (!rawTime) return;
+    const parts = rawTime.split(':');
+    const h = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10);
+    if (isNaN(h) || isNaN(m)) return;
+
+    const apptDateObj = new Date(nowIST);
+    apptDateObj.setHours(h, m, 0, 0);
+    const diffMins = (apptDateObj - nowIST) / 60000;
+
+    if (diffMins > 0 && diffMins <= 10) {
+      notifiedIds.add(a.id);
+      playBeep();
+      showReminderBanner(a, Math.ceil(diffMins));
+    }
+  });
+}
+
+function showReminderBanner(a, minsLeft) {
+  let banner = document.getElementById('reminderAlertBanner');
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'reminderAlertBanner';
+    banner.style.cssText = 'position:fixed;bottom:18px;left:18px;right:18px;max-width:480px;margin:0 auto;background:#2B1B12;color:#FFF;border:2px solid #C5A059;border-radius:14px;padding:16px 18px;z-index:9999;box-shadow:0 12px 30px rgba(0,0,0,0.4);';
+    document.body.appendChild(banner);
+  }
+  const name = a.customer_name || a.name || 'Customer';
+  const svc = svcMap[a.service_id] || a.service_name || 'Appointment';
+  const waUrl = buildReminderLink(a);
+  banner.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+      <div>
+        <div style="font-size:11px;letter-spacing:1.5px;color:#C5A059;font-weight:700;">⏰ ${minsLeft} MIN REMINDER</div>
+        <div style="font-size:15px;font-weight:700;margin-top:2px;">${name} • ${fmt12(getApptTime(a))}</div>
+        <div style="font-size:12px;color:#E5DDD0;">${svc}</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <a href="${waUrl}" target="_blank" style="background:#25D366;color:#111;padding:10px 14px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap;">Send WhatsApp</a>
+        <button type="button" onclick="this.closest('#reminderAlertBanner').remove()" style="background:transparent;border:1px solid #888;color:#FFF;padding:8px 10px;border-radius:8px;cursor:pointer;">✕</button>
+      </div>
+    </div>
+  `;
+}
 
 document.getElementById('signBtn').onclick = async () => {
   const btn = document.getElementById('signBtn'), err = document.getElementById('errBox');
@@ -35,6 +113,7 @@ function enterDashboard(email) {
   document.getElementById('dashWrap').style.display = 'block';
   makeQR();
   loadData();
+  setInterval(checkTenMinReminders, 30000);
 }
 
 document.getElementById('outBtn').onclick = async () => {
@@ -75,8 +154,9 @@ async function loadData() {
   document.getElementById('kCanc').textContent = allAppts.filter(a => a.status === 'cancelled').length;
 
   const scheduleRows = tAppts.length ? tAppts : allAppts.slice(0, 10);
-  document.getElementById('todayList').innerHTML = scheduleRows.length ? `<table><thead><tr><th>Date & Time</th><th>Client</th><th>Service</th><th>Amount</th><th>Status</th></tr></thead><tbody>${scheduleRows.map(a => `<tr><td>${getApptDate(a)}<br><small>${fmt12(getApptTime(a))}</small></td><td><strong>${a.customer_name || a.name || '-'}</strong><br><small>${a.customer_phone || a.phone || ''}</small></td><td>${svcMap[a.service_id] || a.service_name || a.service || 'Service'}</td><td>${fmtINR(getApptAmt(a))}</td><td><span class="badge badge-${a.status || 'confirmed'}">${a.status || 'confirmed'}</span></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No appointments found yet.</p>';
+  document.getElementById('todayList').innerHTML = scheduleRows.length ? `<table><thead><tr><th>Date & Time</th><th>Client</th><th>Service</th><th>Amount</th><th>Status</th><th>Reminder</th></tr></thead><tbody>${scheduleRows.map(a => `<tr><td>${getApptDate(a)}<br><small>${fmt12(getApptTime(a))}</small></td><td><strong>${a.customer_name || a.name || '-'}</strong><br><small>${a.customer_phone || a.phone || ''}</small></td><td>${svcMap[a.service_id] || a.service_name || a.service || 'Service'}</td><td>${fmtINR(getApptAmt(a))}</td><td><span class="badge badge-${a.status || 'confirmed'}">${a.status || 'confirmed'}</span></td><td><a href="${buildReminderLink(a)}" target="_blank" style="background:#25D366;color:#111;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;display:inline-block;">WhatsApp 10m</a></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No appointments found yet.</p>';
   renderBookings();
+  checkTenMinReminders();
 
   const done = allAppts.filter(a => a.status === 'completed');
   document.getElementById('paymentsList').innerHTML = done.length ? `<table><thead><tr><th>Code</th><th>Date</th><th>Customer</th><th>Amount</th></tr></thead><tbody>${done.map(p => `<tr><td>${getApptCode(p)}</td><td>${getApptDate(p)}</td><td>${p.customer_name || p.name || '-'}</td><td><strong>${fmtINR(getApptAmt(p))}</strong></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No completed payments yet.</p>';
@@ -101,7 +181,7 @@ async function loadData() {
 function renderBookings() {
   const d = document.getElementById('fDate').value, st = document.getElementById('fStatus').value, q = document.getElementById('fSearch').value.trim().toLowerCase();
   const list = allAppts.filter(a => (!d || getApptDate(a) === d) && (st === 'all' || (a.status || 'confirmed') === st) && (!q || `${getApptCode(a)} ${a.customer_name||a.name||''} ${a.customer_phone||a.phone||''}`.toLowerCase().includes(q)));
-  document.getElementById('bookingsList').innerHTML = list.length ? `<table><thead><tr><th>Code</th><th>Date & Time</th><th>Customer</th><th>Service</th><th>Status</th><th>Update</th></tr></thead><tbody>${list.map(a => `<tr><td><strong>${getApptCode(a)}</strong></td><td>${getApptDate(a)}<br><small>${fmt12(getApptTime(a))}</small></td><td>${a.customer_name || a.name || '-'}<br><small>${a.customer_phone || a.phone || ''}</small></td><td>${svcMap[a.service_id] || a.service_name || a.service || '-'}<br><strong>${fmtINR(getApptAmt(a))}</strong></td><td><span class="badge badge-${a.status || 'confirmed'}">${a.status || 'confirmed'}</span></td><td><select onchange="setStatus('${a.id}',this.value)"><option value="confirmed" ${(a.status||'confirmed')==='confirmed'?'selected':''}>Confirmed</option><option value="completed" ${a.status==='completed'?'selected':''}>Completed (Paid)</option><option value="cancelled" ${a.status==='cancelled'?'selected':''}>Cancelled</option></select></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No bookings found.</p>';
+  document.getElementById('bookingsList').innerHTML = list.length ? `<table><thead><tr><th>Code</th><th>Date & Time</th><th>Customer</th><th>Service</th><th>Status</th><th>Update</th><th>Notify</th></tr></thead><tbody>${list.map(a => `<tr><td><strong>${getApptCode(a)}</strong></td><td>${getApptDate(a)}<br><small>${fmt12(getApptTime(a))}</small></td><td>${a.customer_name || a.name || '-'}<br><small>${a.customer_phone || a.phone || ''}</small></td><td>${svcMap[a.service_id] || a.service_name || a.service || '-'}<br><strong>${fmtINR(getApptAmt(a))}</strong></td><td><span class="badge badge-${a.status || 'confirmed'}">${a.status || 'confirmed'}</span></td><td><select onchange="setStatus('${a.id}',this.value)"><option value="confirmed" ${(a.status||'confirmed')==='confirmed'?'selected':''}>Confirmed</option><option value="completed" ${a.status==='completed'?'selected':''}>Completed (Paid)</option><option value="cancelled" ${a.status==='cancelled'?'selected':''}>Cancelled</option></select></td><td><a href="${buildReminderLink(a)}" target="_blank" style="background:#25D366;color:#111;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;display:inline-block;">WhatsApp</a></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No bookings found.</p>';
 }
 
 ['fDate','fStatus','fSearch'].forEach(id => document.getElementById(id).addEventListener('input', renderBookings));
@@ -158,4 +238,4 @@ document.getElementById('dlQrBtn').onclick = () => {
   const { data: { session } } = await sb.auth.getSession();
   if (session) enterDashboard(session.user.email);
 })();
-                                                                                                                                                                                                                                                                                                                                                                                                    
+
