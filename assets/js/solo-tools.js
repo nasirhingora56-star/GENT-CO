@@ -16,7 +16,7 @@ window.refreshSoloTools = async function () {
         <div class="fg"><label>Client Name</label><input type="text" id="wkName" placeholder="Walk-in Guest" /></div>
         <div class="fg"><label>Mobile</label><input type="tel" id="wkPhone" maxlength="10" placeholder="9876543210" /></div>
         <div class="fg"><label>Service</label><select id="wkService"></select></div>
-        <div class="fg"><label>Time</label><input type="time" id="wkTime" value="19:15" /></div>
+        <div class="fg"><label>Time</label><input type="time" id="wkTime" value="19:00" /></div>
         <button type="button" id="wkSaveBtn" class="btn">+ ADD & BLOCK SLOT</button>
       </div>
       <div id="wkStatusMsg" style="margin-top:8px;font-size:13px;font-weight:700;"></div>
@@ -37,7 +37,8 @@ window.refreshSoloTools = async function () {
       const svcId = document.getElementById('wkService').value;
       const svc = (allServices || []).find(s => String(s.id) === String(svcId));
       const priceVal = svc ? Number(svc.price) : 0;
-      const timeVal = document.getElementById('wkTime').value || '19:15';
+      const durVal = svc ? Number(svc.duration_minutes || 30) : 30;
+      const timeVal = document.getElementById('wkTime').value || '19:00';
       const code = 'WK-' + Math.floor(1000 + Math.random() * 9000);
 
       btn.textContent = 'SAVING...';
@@ -60,34 +61,32 @@ window.refreshSoloTools = async function () {
       }
 
       const sample = (allAppts && allAppts.length) ? allAppts[0] : {};
+      const [hh, mm] = timeVal.split(':').map(Number);
+      const endMins = hh * 60 + mm + durVal;
+      const eH = String(Math.floor(endMins / 60) % 24).padStart(2, '0');
+      const eM = String(endMins % 60).padStart(2, '0');
+
       const payload = {
         customer_id: customerId,
         appointment_date: todayIST(),
         start_time: timeVal + ':00',
         service_price: priceVal,
+        duration_minutes: durVal,
         status: 'confirmed'
       };
 
-      if ('end_time' in sample) {
-        const [hh, mm] = timeVal.split(':').map(Number);
-        const endMins = hh * 60 + mm + Number(svc?.duration_minutes || 30);
-        const eH = String(Math.floor(endMins / 60) % 24).padStart(2, '0');
-        const eM = String(endMins % 60).padStart(2, '0');
-        payload.end_time = `${eH}:${eM}:00`;
-      }
-
+      if ('end_time' in sample) payload.end_time = `${eH}:${eM}:00`;
       if ('customer_name' in sample || !('name' in sample)) payload.customer_name = name;
       else payload.name = name;
-
       if ('customer_phone' in sample || !('phone' in sample)) payload.customer_phone = phone;
       else payload.phone = phone;
-
       if ('service_id' in sample) payload.service_id = svc ? svc.id : null;
       if ('service_name' in sample && svc) payload.service_name = svc.name;
       if ('total_amount' in sample) payload.total_amount = priceVal;
       if ('amount' in sample) payload.amount = priceVal;
       if ('booking_code' in sample) payload.booking_code = code;
       if ('payment_method' in sample) payload.payment_method = 'cash';
+      if ('payment_status' in sample) payload.payment_status = 'pending';
 
       const res = await sb.from('appointments').insert([payload]);
       btn.textContent = '+ ADD & BLOCK SLOT';
@@ -139,4 +138,3 @@ window.alertWaitlistForAppt = async function (apptId) {
     }
   }
 };
-
