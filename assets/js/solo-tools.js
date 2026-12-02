@@ -16,9 +16,10 @@ window.refreshSoloTools = async function () {
         <div class="fg"><label>Client Name</label><input type="text" id="wkName" placeholder="Walk-in Guest" /></div>
         <div class="fg"><label>Mobile</label><input type="tel" id="wkPhone" maxlength="10" placeholder="9876543210" /></div>
         <div class="fg"><label>Service</label><select id="wkService"></select></div>
-        <div class="fg"><label>Time</label><input type="time" id="wkTime" value="12:00" /></div>
+        <div class="fg"><label>Time</label><input type="time" id="wkTime" value="18:45" /></div>
         <button type="button" id="wkSaveBtn" class="btn">+ ADD & BLOCK SLOT</button>
       </div>
+      <div id="wkStatusMsg" style="margin-top:8px;font-size:13px;font-weight:700;"></div>
     `;
     const todayCard = document.getElementById('todayList')?.closest('.card');
     if (todayCard) ovTab.insertBefore(walkCard, todayCard);
@@ -29,24 +30,52 @@ window.refreshSoloTools = async function () {
     ovTab.appendChild(waitCard);
 
     document.getElementById('wkSaveBtn').onclick = async () => {
+      const btn = document.getElementById('wkSaveBtn');
+      const stMsg = document.getElementById('wkStatusMsg');
       const name = document.getElementById('wkName').value.trim() || 'Walk-in Guest';
       const phone = document.getElementById('wkPhone').value.trim() || '0000000000';
       const svcId = document.getElementById('wkService').value;
       const svc = (allServices || []).find(s => String(s.id) === String(svcId));
-      const timeVal = document.getElementById('wkTime').value || '12:00';
+      const timeVal = document.getElementById('wkTime').value || '18:45';
       const code = 'WK-' + Math.floor(1000 + Math.random() * 9000);
-      const res = await sb.from('appointments').insert([{
-        booking_code: code, customer_name: name, customer_phone: phone,
-        service_id: svc ? svc.id : null, appointment_date: todayIST(),
-        appointment_time: timeVal + ':00', total_amount: svc ? Number(svc.price) : 0, status: 'confirmed'
+
+      btn.textContent = 'SAVING...';
+      stMsg.textContent = '';
+
+      // Try inserting with standard schema columns
+      const baseData = {
+        booking_code: code,
+        customer_name: name,
+        customer_phone: phone,
+        service_id: svc ? svc.id : null,
+        total_amount: svc ? Number(svc.price) : 0,
+        status: 'confirmed'
+      };
+
+      let res = await sb.from('appointments').insert([{
+        ...baseData,
+        appointment_date: todayIST(),
+        appointment_time: timeVal + ':00'
       }]);
+
       if (res.error) {
-        await sb.from('appointments').insert([{
-          booking_code: code, customer_name: name, customer_phone: phone,
-          service_id: svc ? svc.id : null, booking_date: todayIST(),
-          start_time: timeVal + ':00', total_amount: svc ? Number(svc.price) : 0, status: 'confirmed'
+        res = await sb.from('appointments').insert([{
+          ...baseData,
+          booking_date: todayIST(),
+          start_time: timeVal + ':00'
         }]);
       }
+
+      btn.textContent = '+ ADD & BLOCK SLOT';
+
+      if (res.error) {
+        stMsg.style.color = '#B00020';
+        stMsg.textContent = 'Error: ' + res.error.message;
+        return;
+      }
+
+      stMsg.style.color = '#065F46';
+      stMsg.textContent = `✓ ${name} added! Live Token Display updated.`;
       document.getElementById('wkName').value = '';
       document.getElementById('wkPhone').value = '';
       loadData();
