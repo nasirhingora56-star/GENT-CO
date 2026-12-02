@@ -85,8 +85,8 @@ window.refreshSoloTools = async function () {
       if ('total_amount' in sample) payload.total_amount = priceVal;
       if ('amount' in sample) payload.amount = priceVal;
       if ('booking_code' in sample) payload.booking_code = code;
-      if ('payment_method' in sample) payload.payment_method = 'cash';
-      if ('payment_status' in sample) payload.payment_status = 'pending';
+      if ('payment_method' in sample) payload.payment_method = sample.payment_method || 'cash';
+      if ('payment_status' in sample && sample.payment_status) payload.payment_status = sample.payment_status;
 
       const res = await sb.from('appointments').insert([payload]);
       btn.textContent = '+ ADD & BLOCK SLOT';
@@ -138,3 +138,4 @@ window.alertWaitlistForAppt = async function (apptId) {
     }
   }
 };
+                                                             
