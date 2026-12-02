@@ -1,5 +1,6 @@
 (function () {
   var activePage = 'dashboard';
+  var cachedServices = [];
 
   function initSoloUI() {
     var ovTab = document.getElementById('tab-overview');
@@ -43,7 +44,7 @@
       bBtn.type = 'button';
       bBtn.id = 'cmdBakiBtn';
       bBtn.className = cls;
-      bBtn.innerHTML = '📒 Udhaar • <span id="navBakiAmt">₹0</span>';
+      bBtn.textContent = '📒 Udhaar • ₹0';
       bBtn.onclick = function () {
         dashBtn.click();
         activePage = 'baki';
@@ -136,6 +137,14 @@
     }
   }
 
+  function calcEndTime(startTime, durMins) {
+    var parts = String(startTime || '20:00').split(':');
+    var total = (parseInt(parts[0], 10) || 20) * 60 + (parseInt(parts[1], 10) || 0) + (durMins || 30);
+    var hh = String(Math.floor(total / 60) % 24).padStart(2, '0');
+    var mm = String(total % 60).padStart(2, '0');
+    return hh + ':' + mm + ':00';
+  }
+
   async function resolveCustomerId(name, phone) {
     if (phone && phone !== '0000000000') {
       var ex = await sb.from('customers').select('id').eq('phone', phone).limit(1);
@@ -158,7 +167,7 @@
       var name = document.getElementById('wkName').value.trim() || 'Walk-in Guest';
       var phone = document.getElementById('wkPhone').value.trim() || '0000000000';
       var svcId = document.getElementById('wkService').value;
-      var svc = (window.allServices || []).find(function (s) { return String(s.id) === String(svcId); });
+      var svc = cachedServices.find(function (s) { return String(s.id) === String(svcId); });
       var price = svc ? Number(svc.price) : 0;
       var dur = svc ? Number(svc.duration_minutes || 30) : 30;
       var tm = document.getElementById('wkTime').value || '21:00';
@@ -175,6 +184,7 @@
         service_name: svc ? svc.name : 'Walk-In',
         appointment_date: todayIST(),
         start_time: tm + ':00',
+        end_time: calcEndTime(tm, dur),
         service_price: price,
         duration_minutes: dur,
         status: 'confirmed',
@@ -210,11 +220,7 @@
       st.textContent = 'Saving...';
 
       var cid = await resolveCustomerId(name, phone);
-      var sid = (window.allServices && window.allServices.length) ? window.allServices[0].id : null;
-      if (!sid) {
-        var sRes = await sb.from('services').select('id').limit(1);
-        if (sRes.data && sRes.data.length) sid = sRes.data[0].id;
-      }
+      var sid = cachedServices.length ? cachedServices[0].id : null;
 
       var res = await sb.from('appointments').insert([{
         customer_id: cid,
@@ -225,6 +231,7 @@
         notes: '[BAKI] ' + note,
         appointment_date: todayIST(),
         start_time: '20:00:00',
+        end_time: '20:15:00',
         service_price: amt,
         duration_minutes: 15,
         status: 'completed',
@@ -248,15 +255,23 @@
   }
 
   async function syncSoloData() {
+    if (typeof sb === 'undefined') return;
+
+    // Fetch services directly so dropdown is never empty
+    if (!cachedServices.length) {
+      var sRes = await sb.from('services').select('*').order('created_at', { ascending: true });
+      if (sRes.data && sRes.data.length) cachedServices = sRes.data;
+    }
+
     var wkSel = document.getElementById('wkService');
-    var svcs = window.allServices || [];
-    if (wkSel && svcs.length && wkSel.options.length !== svcs.length) {
-      wkSel.innerHTML = svcs.map(function (s) {
+    if (wkSel && cachedServices.length && wkSel.options.length !== cachedServices.length) {
+      wkSel.innerHTML = cachedServices.map(function (s) {
         return '<option value="' + s.id + '">' + s.name + ' (₹' + s.price + ')</option>';
       }).join('');
     }
 
-    var appts = window.allAppts || [];
+    var aRes = await sb.from('appointments').select('*').order('created_at', { ascending: false });
+    var appts = aRes.data || [];
     var grouped = {};
     var grandTotal = 0;
 
@@ -279,9 +294,9 @@
       grouped[key].ids.push(a.id);
     }
 
-    var navAmt = document.getElementById('navBakiAmt');
+    var bBtn = document.getElementById('cmdBakiBtn');
     var badgeAmt = document.getElementById('totalBakiBadge');
-    if (navAmt) navAmt.textContent = '₹' + grandTotal;
+    if (bBtn) bBtn.textContent = '📒 Udhaar • ₹' + grandTotal;
     if (badgeAmt) badgeAmt.textContent = 'Total Baki: ₹' + grandTotal;
 
     var bWrap = document.getElementById('bakiTableWrap');
@@ -305,7 +320,7 @@
     }
 
     var wlWrap = document.getElementById('waitlistTableWrap');
-    if (wlWrap && typeof sb !== 'undefined') {
+    if (wlWrap) {
       var wlRes = await sb.from('waitlist').select('*').eq('status', 'waiting').order('created_at');
       var wl = wlRes.data || [];
       wlWrap.innerHTML = wl.length ? '<table><thead><tr><th>Date</th><th>Name</th><th>Phone</th><th>Action</th></tr></thead><tbody>' +
@@ -324,9 +339,10 @@
     var ids = JSON.parse(decodeURIComponent(idsEnc));
     await sb.from('appointments').update({ payment_status: 'paid' }).in('id', ids);
     if (typeof loadData === 'function') loadData();
+    syncSoloData();
   };
 
   window.refreshSoloTools = initSoloUI;
   setInterval(initSoloUI, 2000);
 })();
-    
+  
