@@ -16,7 +16,7 @@ window.refreshSoloTools = async function () {
         <div class="fg"><label>Client Name</label><input type="text" id="wkName" placeholder="Walk-in Guest" /></div>
         <div class="fg"><label>Mobile</label><input type="tel" id="wkPhone" maxlength="10" placeholder="9876543210" /></div>
         <div class="fg"><label>Service</label><select id="wkService"></select></div>
-        <div class="fg"><label>Time</label><input type="time" id="wkTime" value="18:45" /></div>
+        <div class="fg"><label>Time</label><input type="time" id="wkTime" value="19:15" /></div>
         <button type="button" id="wkSaveBtn" class="btn">+ ADD & BLOCK SLOT</button>
       </div>
       <div id="wkStatusMsg" style="margin-top:8px;font-size:13px;font-weight:700;"></div>
@@ -36,14 +36,33 @@ window.refreshSoloTools = async function () {
       const phone = document.getElementById('wkPhone').value.trim() || '0000000000';
       const svcId = document.getElementById('wkService').value;
       const svc = (allServices || []).find(s => String(s.id) === String(svcId));
-      const timeVal = document.getElementById('wkTime').value || '18:45';
+      const timeVal = document.getElementById('wkTime').value || '19:15';
       const code = 'WK-' + Math.floor(1000 + Math.random() * 9000);
 
       btn.textContent = 'SAVING...';
       stMsg.textContent = '';
 
+      // 1. Find or create customer first to get customer_id
+      let customerId = null;
+      const { data: existingCust } = await sb.from('customers').select('id').eq('phone', phone).limit(1);
+      if (existingCust && existingCust.length) {
+        customerId = existingCust[0].id;
+      } else {
+        let custRes = await sb.from('customers').insert([{ full_name: name, phone }]).select('id').single();
+        if (custRes.error) {
+          custRes = await sb.from('customers').insert([{ name, phone }]).select('id').single();
+        }
+        if (custRes.data) customerId = custRes.data.id;
+      }
+
+      if (!customerId && allAppts && allAppts.length && allAppts[0].customer_id) {
+        customerId = allAppts[0].customer_id;
+      }
+
+      // 2. Build appointment payload matching exact schema
       const sample = (allAppts && allAppts.length) ? allAppts[0] : {};
       const payload = {
+        customer_id: customerId,
         appointment_date: todayIST(),
         start_time: timeVal + ':00',
         status: 'confirmed'
@@ -120,4 +139,4 @@ window.alertWaitlistForAppt = async function (apptId) {
     }
   }
 };
-
+        
