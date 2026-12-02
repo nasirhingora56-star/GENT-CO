@@ -6,6 +6,7 @@
   <title>GENT & CO • Live Studio Display</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="assets/js/config.js"></script>
   <style>
     :root {
       --bg: #140D08;
@@ -255,7 +256,10 @@
   </div>
 
   <script>
-    const sb = window.supabase.createClient('https://aeqjkkserdrygbhmdpyf.supabase.co', 'sb_publishable_7YoyWjfPmVnHu6HunpKzNg_EGu1d8vF');
+    const sb = window.supabaseClient || window.supabase.createClient(
+      window.SUPABASE_URL || 'https://aeqjkkserdrygbhmdpyf.supabase.co',
+      window.SUPABASE_ANON_KEY || window.SUPABASE_KEY || 'sb_publishable_7YoyWjfPmVnHu6HunpKzNg_EGu1d8vF'
+    );
     let lastServingId = null;
 
     function todayIST() {
