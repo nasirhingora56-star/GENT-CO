@@ -3,18 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GENT & CO • Live Studio Display</title>
+  <title>GENT & CO • Live Studio Display & Promo Board</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="assets/js/config.js"></script>
   <style>
     :root {
-      --bg: #140D08;
-      --card: #22150D;
+      --bg: #120B07;
+      --card: #1F130C;
       --card-soft: #2B1B12;
       --gold: #C5A059;
+      --gold-light: #E8CFA0;
       --cream: #F7F3EB;
       --muted: #B8A99A;
+      --green: #10B981;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -24,45 +26,52 @@
       min-height: 100vh;
       display: flex;
       flex-direction: column;
-      padding: 18px 22px;
-      gap: 16px;
+      padding: 16px 20px;
+      gap: 14px;
     }
+
+    /* Header */
     header {
       display: flex;
       justify-content: space-between;
       align-items: center;
       border-bottom: 2px solid var(--gold);
-      padding-bottom: 12px;
+      padding-bottom: 10px;
       flex-wrap: wrap;
       gap: 10px;
     }
-    .brand h1 { font-family: Georgia, serif; font-size: 32px; letter-spacing: 4px; color: var(--gold); }
-    .brand p { font-size: 12px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
+    .brand h1 { font-family: Georgia, serif; font-size: 30px; letter-spacing: 4px; color: var(--gold); }
+    .brand p { font-size: 11px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
     .clock-box { text-align: right; }
-    .clock-time { font-size: 26px; font-weight: 700; color: var(--cream); letter-spacing: 1px; }
+    .clock-time { font-size: 24px; font-weight: 700; color: var(--cream); }
     .clock-date { font-size: 12px; color: var(--gold); font-weight: 600; }
 
-    .dashboard-grid {
+    /* Main Layout: Left Token & Queue | Right Big Ad Screen + QR */
+    .main-layout {
       display: grid;
-      grid-template-columns: 1.25fr 1.1fr 0.75fr;
+      grid-template-columns: 1fr 1.35fr;
       gap: 18px;
       flex: 1;
     }
     @media (max-width: 960px) {
-      .dashboard-grid { grid-template-columns: 1fr; }
+      .main-layout { grid-template-columns: 1fr; }
+    }
+
+    .left-col, .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
 
     .panel {
       background: var(--card);
       border: 1px solid #4A3525;
       border-radius: 18px;
-      padding: 22px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
+      padding: 20px;
       box-shadow: 0 12px 30px rgba(0,0,0,0.45);
     }
 
+    /* Now Serving Card */
     .now-panel {
       border: 2.5px solid var(--gold);
       background: radial-gradient(circle at top, #332015, var(--card));
@@ -70,133 +79,214 @@
     }
     .status-pill {
       display: inline-block;
-      padding: 6px 16px;
+      padding: 5px 14px;
       border-radius: 30px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 800;
       letter-spacing: 2px;
       background: rgba(16, 185, 129, 0.15);
       color: #6EE7B7;
-      border: 1px solid #10B981;
-      margin: 0 auto;
+      border: 1px solid var(--green);
     }
     .big-token {
       font-family: Georgia, serif;
-      font-size: 108px;
+      font-size: 92px;
       font-weight: 700;
       color: var(--gold);
       line-height: 1;
-      margin: 14px 0 8px;
-      text-shadow: 0 4px 20px rgba(197, 160, 89, 0.3);
+      margin: 10px 0 6px;
+      text-shadow: 0 4px 20px rgba(197, 160, 89, 0.35);
     }
-    .client-title { font-size: 30px; font-weight: 700; color: #FFF; }
+    .client-title { font-size: 28px; font-weight: 700; color: #FFF; }
     .service-pill {
       display: inline-block;
-      margin-top: 10px;
-      padding: 6px 14px;
+      margin-top: 8px;
+      padding: 5px 14px;
       background: var(--card-soft);
       border: 1px solid #5C4535;
       border-radius: 8px;
-      font-size: 15px;
+      font-size: 14px;
       color: var(--gold);
       font-weight: 600;
     }
     .wait-summary {
-      margin-top: 18px;
-      padding-top: 14px;
+      margin-top: 14px;
+      padding-top: 12px;
       border-top: 1px solid #3D2B1F;
       display: flex;
       justify-content: space-around;
-      font-size: 13px;
+      font-size: 12px;
       color: var(--muted);
     }
-    .wait-summary strong { display: block; font-size: 20px; color: var(--cream); margin-top: 2px; }
+    .wait-summary strong { display: block; font-size: 18px; color: var(--cream); margin-top: 2px; }
 
+    /* Queue List */
+    .queue-panel { flex: 1; display: flex; flex-direction: column; }
     .sec-head {
-      font-size: 14px;
+      font-size: 13px;
       letter-spacing: 2px;
       color: var(--gold);
       font-weight: 700;
-      text-transform: uppercase;
       border-bottom: 1px solid #3D2B1F;
-      padding-bottom: 10px;
-      margin-bottom: 14px;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
       display: flex;
       justify-content: space-between;
     }
-    .queue-list { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+    .queue-list { display: flex; flex-direction: column; gap: 8px; }
     .q-card {
       background: var(--card-soft);
       border-left: 5px solid var(--gold);
-      border-radius: 12px;
-      padding: 12px 16px;
+      border-radius: 10px;
+      padding: 10px 14px;
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
-    .q-left { display: flex; align-items: center; gap: 14px; }
-    .q-badge {
-      font-family: Georgia, serif;
-      font-size: 26px;
-      font-weight: 700;
-      color: var(--gold);
-      min-width: 54px;
-    }
-    .q-name { font-size: 18px; font-weight: 700; color: #FFF; }
-    .q-svc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .q-left { display: flex; align-items: center; gap: 12px; }
+    .q-badge { font-family: Georgia, serif; font-size: 22px; font-weight: 700; color: var(--gold); min-width: 46px; }
+    .q-name { font-size: 16px; font-weight: 700; color: #FFF; }
+    .q-svc { font-size: 12px; color: var(--muted); }
     .q-right { text-align: right; }
-    .q-time { font-size: 15px; font-weight: 700; color: var(--cream); }
-    .q-est { font-size: 11px; color: #6EE7B7; margin-top: 2px; }
+    .q-time { font-size: 14px; font-weight: 700; color: var(--cream); }
+    .q-est { font-size: 11px; color: #6EE7B7; }
 
-    .qr-panel { text-align: center; align-items: center; }
-    .qr-frame {
-      background: #FFF;
-      padding: 12px;
-      border-radius: 14px;
-      border: 3px solid var(--gold);
-      margin: 10px 0;
+    /* RIGHT COLUMN: BIG LIVE PROMO & AD CAROUSEL */
+    .ad-stage {
+      flex: 1;
+      border: 2px solid var(--gold);
+      background: linear-gradient(135deg, #2A190F 0%, #170E09 100%);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 360px;
     }
-    .info-list {
+    .ad-top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .ad-tag {
+      background: var(--gold);
+      color: #1A110B;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 6px;
+      letter-spacing: 1.5px;
+    }
+    .ad-dots { display: flex; gap: 6px; }
+    .ad-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: #4A3525; transition: all 0.3s;
+    }
+    .ad-dot.active { background: var(--gold); width: 24px; border-radius: 6px; }
+
+    .ad-slide {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      justify-content: center;
+      animation: fadeSlide 0.5s ease;
+    }
+    .ad-slide.active { display: flex; }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .ad-title {
+      font-family: Georgia, serif;
+      font-size: 28px;
+      color: var(--gold-light);
+      margin-bottom: 8px;
+      line-height: 1.25;
+    }
+    .ad-sub {
+      font-size: 15px;
+      color: var(--cream);
+      margin-bottom: 18px;
+      line-height: 1.5;
+    }
+
+    /* Step Cards inside Ad */
+    .steps-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 600px) { .steps-row { grid-template-columns: 1fr; } }
+    .step-box {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid #5C4535;
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+    }
+    .step-icon { font-size: 30px; margin-bottom: 6px; }
+    .step-head { font-size: 14px; font-weight: 700; color: var(--gold); margin-bottom: 4px; }
+    .step-desc { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+    /* Service Showcase Grid inside Ad */
+    .svc-showcase {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .svc-ad-card {
+      background: rgba(197, 160, 89, 0.08);
+      border: 1px solid #5C4535;
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .svc-ad-name { font-size: 15px; font-weight: 700; color: #FFF; }
+    .svc-ad-dur { font-size: 11px; color: var(--muted); }
+    .svc-ad-price { font-family: Georgia, serif; font-size: 20px; font-weight: 700; color: var(--gold); }
+
+    /* Progress bar for Ad timer */
+    .ad-progress-wrap {
       width: 100%;
-      text-align: left;
-      font-size: 12px;
-      color: var(--muted);
-      background: var(--card-soft);
-      padding: 12px;
-      border-radius: 10px;
-      line-height: 1.7;
+      height: 4px;
+      background: #332015;
+      border-radius: 4px;
+      margin-top: 14px;
+      overflow: hidden;
     }
-    .info-list strong { color: var(--cream); }
+    .ad-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--gold);
+      transition: width 0.2s linear;
+    }
 
-    .rate-strip {
-      background: var(--card);
-      border: 1px solid #4A3525;
-      border-radius: 14px;
-      padding: 12px 18px;
+    /* Bottom QR + Info Strip on Right */
+    .qr-bottom-box {
       display: flex;
       align-items: center;
-      gap: 14px;
-      overflow-x: auto;
-    }
-    .rate-label {
-      font-size: 12px;
-      font-weight: 800;
-      letter-spacing: 1.5px;
-      color: var(--gold);
-      white-space: nowrap;
-      border-right: 1px solid #4A3525;
-      padding-right: 14px;
-    }
-    .rate-items { display: flex; gap: 12px; flex-wrap: wrap; }
-    .rate-chip {
-      background: var(--card-soft);
+      justify-content: space-between;
+      gap: 16px;
+      background: var(--card);
       border: 1px solid #4A3525;
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-size: 13px;
-      white-space: nowrap;
+      border-radius: 16px;
+      padding: 14px 18px;
+      flex-wrap: wrap;
     }
-    .rate-chip span { color: var(--gold); font-weight: 700; margin-left: 6px; }
+    .qr-frame {
+      background: #FFF;
+      padding: 8px;
+      border-radius: 10px;
+      border: 2px solid var(--gold);
+      flex-shrink: 0;
+    }
+    .qr-text h4 { font-size: 16px; color: var(--gold); margin-bottom: 4px; }
+    .qr-text p { font-size: 13px; color: var(--cream); line-height: 1.4; }
+    .studio-meta { font-size: 12px; color: var(--muted); margin-top: 6px; }
   </style>
 </head>
 <body>
@@ -204,7 +294,7 @@
   <header>
     <div class="brand">
       <h1>GENT & CO</h1>
-      <p>Men's Grooming Studio • Live Token & Queue Board</p>
+      <p>Men's Grooming Studio • Live Token & Promo Display</p>
     </div>
     <div class="clock-box">
       <div class="clock-time" id="liveClock">--:--:--</div>
@@ -212,47 +302,117 @@
     </div>
   </header>
 
-  <div class="dashboard-grid">
-    <div class="panel now-panel">
-      <div class="status-pill" id="chairBadge">● अभी कुर्सी पर / NOW SERVING</div>
-      <div>
-        <div class="big-token" id="nowToken">#--</div>
-        <div class="client-title" id="nowName">Loading...</div>
-        <div class="service-pill" id="nowService">Please Wait</div>
+  <div class="main-layout">
+    <!-- LEFT COLUMN: LIVE CHAIR & QUEUE -->
+    <div class="left-col">
+      <div class="panel now-panel">
+        <div class="status-pill" id="chairBadge">● अभी कुर्सी पर / NOW SERVING</div>
+        <div>
+          <div class="big-token" id="nowToken">#--</div>
+          <div class="client-title" id="nowName">Loading...</div>
+          <div class="service-pill" id="nowService">Please Wait</div>
+        </div>
+        <div class="wait-summary">
+          <div>आज के कुल टोकन<strong id="statTotal">0</strong></div>
+          <div>लाइन में वेटिंग<strong id="statWaiting">0</strong></div>
+          <div>अनुमानित वेट<strong id="statEstWait">0 min</strong></div>
+        </div>
       </div>
-      <div class="wait-summary">
-        <div>आज के कुल टोकन<strong id="statTotal">0</strong></div>
-        <div>लाइन में वेटिंग<strong id="statWaiting">0</strong></div>
-        <div>अनुमानित वेट<strong id="statEstWait">0 min</strong></div>
+
+      <div class="panel queue-panel">
+        <div class="sec-head">
+          <span>अगला नंबर / NEXT IN QUEUE</span>
+          <span id="queueCountTag">0 Waiting</span>
+        </div>
+        <div class="queue-list" id="nextList">
+          <p style="color:var(--muted);">Loading queue...</p>
+        </div>
       </div>
     </div>
 
-    <div class="panel">
-      <div class="sec-head">
-        <span>अगला नंबर / NEXT IN QUEUE</span>
-        <span id="queueCountTag">0 Waiting</span>
+    <!-- RIGHT COLUMN: AUTO-PLAYING STUDIO ADS & BOOKING GUIDE -->
+    <div class="right-col">
+      <div class="panel ad-stage">
+        <div class="ad-top-bar">
+          <span class="ad-tag" id="adBadge">GENT & CO GUIDE</span>
+          <div class="ad-dots" id="adDots">
+            <span class="ad-dot active"></span>
+            <span class="ad-dot"></span>
+            <span class="ad-dot"></span>
+          </div>
+        </div>
+
+        <!-- SLIDE 1: HOW TO BOOK -->
+        <div class="ad-slide active" id="slide-0">
+          <div class="ad-title">📱 बिना लाइन में लगे सीट बुक करें<br><span style="font-size:20px;color:#FFF;">How to Book Your Appointment in 15 Seconds</span></div>
+          <div class="ad-sub">अब दुकान पर इंतज़ार करने की ज़रूरत नहीं — अपने मोबाइल से घर बैठे टोकन बुक करें:</div>
+          <div class="steps-row">
+            <div class="step-box">
+              <div class="step-icon">📷</div>
+              <div class="step-head">1. QR Scan Karein</div>
+              <div class="step-desc">नीचे दिए QR कोड को फोन के कैमरे से स्कैन करें</div>
+            </div>
+            <div class="step-box">
+              <div class="step-icon">✂️</div>
+              <div class="step-head">2. Service & Time</div>
+              <div class="step-desc">Haircut, Beard या Facial और अपना पसंदीदा समय चुनें</div>
+            </div>
+            <div class="step-box">
+              <div class="step-icon">🔔</div>
+              <div class="step-head">3. WhatsApp Alert</div>
+              <div class="step-desc">नंबर आने से 10 मिनट पहले आपको अलर्ट मिल जाएगा</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SLIDE 2: LIVE SERVICES & RATES SHOWCASE -->
+        <div class="ad-slide" id="slide-1">
+          <div class="ad-title">✂️ Signature Grooming & Packages<br><span style="font-size:18px;color:#FFF;">प्रीमियम स्टाइलिंग • किफ़ायती दाम</span></div>
+          <div class="ad-sub">हमारी सभी लोकप्रिय सर्विसेज़ और उनके रेट्स:</div>
+          <div class="svc-showcase" id="adServiceGrid">
+            <div class="svc-ad-card"><div><div class="svc-ad-name">Loading Menu...</div></div></div>
+          </div>
+        </div>
+
+        <!-- SLIDE 3: WALK-IN & STUDIO HIGHLIGHTS -->
+        <div class="ad-slide" id="slide-2">
+          <div class="ad-title">👑 GENT & CO Studio Promise<br><span style="font-size:18px;color:#FFF;">हर कस्टमर के लिए आरामदायक और साफ़-सुथरी सेवा</span></div>
+          <div class="steps-row">
+            <div class="step-box">
+              <div class="step-icon">🚶‍♂️</div>
+              <div class="step-head">Walk-In Welcome</div>
+              <div class="step-desc">अगर मोबाइल से बुकिंग नहीं आती, तो काउंटर पर नाम लिखवाएं</div>
+            </div>
+            <div class="step-box">
+              <div class="step-icon">⏳</div>
+              <div class="step-head">Smart Waitlist</div>
+              <div class="step-desc">स्लॉट फुल होने पर वेटलिस्ट में जुड़ें — सीट खाली होते ही मैसेज आएगा</div>
+            </div>
+            <div class="step-box">
+              <div class="step-icon">💳</div>
+              <div class="step-head">Cash & UPI</div>
+              <div class="step-desc">ऑनलाइन एडवांस पेमेंट की ज़रूरत नहीं — कटिंग के बाद पेमेंट करें</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ad-progress-wrap">
+          <div class="ad-progress-bar" id="adProgressBar"></div>
+        </div>
       </div>
-      <div class="queue-list" id="nextList">
-        <p style="color:var(--muted);">Loading queue...</p>
+
+      <!-- BOTTOM QR & TIMING CARD -->
+      <div class="qr-bottom-box">
+        <div class="qr-frame" id="displayQr"></div>
+        <div class="qr-text" style="flex:1;">
+          <h4>📲 Scan QR to Book Next Appointment</h4>
+          <p>मोबाइल से स्कैन करें या काउंटर पर अपना नाम बोलकर टोकन लें</p>
+          <div class="studio-meta">
+            🕒 <strong id="stHours">8:00 AM – 8:00 PM</strong> &nbsp;•&nbsp; 📅 <strong>Saturday Off</strong> &nbsp;•&nbsp; ⚡ <strong>Live Auto-Sync</strong>
+          </div>
+        </div>
       </div>
     </div>
-
-    <div class="panel qr-panel">
-      <div style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:1.5px;">SCAN TO BOOK SEAT</div>
-      <div class="qr-frame" id="displayQr"></div>
-      <div style="font-size:12px;color:var(--cream);margin-bottom:8px;">मोबाइल से स्कैन करें या काउंटर पर नाम लिखवाएं</div>
-      <div class="info-list">
-        <div>🕒 <strong>Hours:</strong> <span id="stHours">8:00 AM – 8:00 PM</span></div>
-        <div>📅 <strong>Weekly Off:</strong> Saturday</div>
-        <div>💳 <strong>Payment:</strong> Cash & UPI Accepted</div>
-        <div>🔔 <strong>Auto-Sync:</strong> Live (5s)</div>
-      </div>
-    </div>
-  </div>
-
-  <div class="rate-strip">
-    <div class="rate-label">✂️ SERVICES & RATES</div>
-    <div class="rate-items" id="rateItems">Loading services...</div>
   </div>
 
   <script>
@@ -262,6 +422,30 @@
     );
     let lastServingId = null;
 
+    // --- Auto-Rotating Promo Ad Slider (Every 8 Seconds) ---
+    const adBadges = ['HOW TO BOOK • गाइड', 'OUR SERVICES • रेट कार्ड', 'STUDIO FEATURES • सुविधाएँ'];
+    let currentSlide = 0;
+    let progress = 0;
+    const SLIDE_DURATION_MS = 8000;
+
+    function showSlide(index) {
+      currentSlide = index % 3;
+      document.querySelectorAll('.ad-slide').forEach((el, i) => el.classList.toggle('active', i === currentSlide));
+      document.querySelectorAll('.ad-dot').forEach((el, i) => el.classList.toggle('active', i === currentSlide));
+      document.getElementById('adBadge').textContent = adBadges[currentSlide];
+      progress = 0;
+    }
+
+    setInterval(() => {
+      progress += 200;
+      const pct = Math.min(100, (progress / SLIDE_DURATION_MS) * 100);
+      document.getElementById('adProgressBar').style.width = pct + '%';
+      if (progress >= SLIDE_DURATION_MS) {
+        showSlide(currentSlide + 1);
+      }
+    }, 200);
+
+    // --- Date & Time Helpers ---
     function todayIST() {
       const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -305,8 +489,8 @@
     if (typeof QRCode !== 'undefined') {
       new QRCode(document.getElementById('displayQr'), {
         text: window.location.origin + '/',
-        width: 150,
-        height: 150,
+        width: 110,
+        height: 110,
         colorDark: '#2B1B12',
         colorLight: '#FFFFFF'
       });
@@ -321,6 +505,7 @@
     async function loadLiveBoard() {
       updateClock();
 
+      // 1. Load Services into Ad Slide 2
       const { data: svcs } = await sb.from('services').select('*').order('created_at', { ascending: true });
       const svcMap = {};
       const durMap = {};
@@ -329,21 +514,26 @@
         durMap[s.id] = Number(s.duration_minutes || 30);
       });
 
-      document.getElementById('rateItems').innerHTML = (svcs && svcs.length)
-        ? svcs.map(s => `<div class="rate-chip">${s.name} (${s.duration_minutes}m) <span>₹${s.price}</span></div>`).join('')
-        : '<div class="rate-chip">Haircut & Grooming</div>';
+      if (svcs && svcs.length) {
+        document.getElementById('adServiceGrid').innerHTML = svcs.slice(0, 6).map(s => `
+          <div class="svc-ad-card">
+            <div>
+              <div class="svc-ad-name">${s.name}</div>
+              <div class="svc-ad-dur">⏱ ${s.duration_minutes || 30} mins</div>
+            </div>
+            <div class="svc-ad-price">₹${s.price}</div>
+          </div>
+        `).join('');
+      }
 
+      // 2. Load Studio Hours
       const { data: st } = await sb.from('salon_settings').select('*').limit(1).single();
       if (st && st.opening_time && st.closing_time) {
         document.getElementById('stHours').textContent = `${fmt12(st.opening_time.slice(0,5))} – ${fmt12(st.closing_time.slice(0,5))}`;
       }
 
-      const { data: appts, error } = await sb.from('appointments').select('*').order('created_at', { ascending: true });
-      if (error) {
-        document.getElementById('nowName').textContent = 'DB Error: ' + error.message;
-        return;
-      }
-
+      // 3. Load Appointments & Live Queue
+      const { data: appts } = await sb.from('appointments').select('*').order('created_at', { ascending: true });
       const today = todayIST();
       const todayAll = (appts || []).filter(a => getDate(a) === today && a.status !== 'cancelled');
 
@@ -365,50 +555,9 @@
         document.getElementById('nowName').textContent = 'सीट खाली है / Chair Free';
         document.getElementById('nowService').textContent = 'Walk-In Directly';
         document.getElementById('statEstWait').textContent = '0 min';
-        document.getElementById('nextList').innerHTML = '<p style="color:var(--muted);font-size:15px;">अभी कोई वेटिंग नहीं है / No customers waiting</p>';
+        document.getElementById('nextList').innerHTML = '<p style="color:var(--muted);font-size:14px;">अभी कोई वेटिंग नहीं है / No customers waiting</p>';
         return;
       }
 
       const current = activeQueue[0];
-      if (lastServingId && lastServingId !== current.id) playChime();
-      lastServingId = current.id;
-
-      document.getElementById('chairBadge').textContent = '● अभी कुर्सी पर / NOW SERVING';
-      document.getElementById('nowToken').textContent = '#' + current.tokenNo;
-      document.getElementById('nowName').textContent = current.customer_name || current.name || 'Guest';
-      document.getElementById('nowService').textContent = `${current.svcTitle} • ${fmt12(getTime(current))}`;
-
-      const waiting = activeQueue.slice(1);
-      document.getElementById('statEstWait').textContent = waiting.length ? `~${current.svcMins} min` : '0 min';
-
-      let cumulativeMins = current.svcMins;
-      document.getElementById('nextList').innerHTML = waiting.length
-        ? waiting.slice(0, 5).map(w => {
-            const estText = `~${cumulativeMins} min wait`;
-            cumulativeMins += w.svcMins;
-            return `
-              <div class="q-card">
-                <div class="q-left">
-                  <div class="q-badge">#${w.tokenNo}</div>
-                  <div>
-                    <div class="q-name">${w.customer_name || w.name || 'Guest'}</div>
-                    <div class="q-svc">${w.svcTitle}</div>
-                  </div>
-                </div>
-                <div class="q-right">
-                  <div class="q-time">${fmt12(getTime(w))}</div>
-                  <div class="q-est">${estText}</div>
-                </div>
-              </div>
-            `;
-          }).join('')
-        : '<p style="color:var(--muted);font-size:15px;">आपके बाद कोई वेटिंग नहीं है / Queue is clear</p>';
-    }
-
-    updateClock();
-    setInterval(updateClock, 1000);
-    loadLiveBoard();
-    setInterval(loadLiveBoard, 5000);
-  </script>
-</body>
-</html>
+      if (lastServingId && 
