@@ -42,30 +42,28 @@ window.refreshSoloTools = async function () {
       btn.textContent = 'SAVING...';
       stMsg.textContent = '';
 
-      // Try inserting with standard schema columns
-      const baseData = {
-        booking_code: code,
-        customer_name: name,
-        customer_phone: phone,
-        service_id: svc ? svc.id : null,
-        total_amount: svc ? Number(svc.price) : 0,
+      // Auto-detect exact column names from existing appointment row
+      const sample = (allAppts && allAppts.length) ? allAppts[0] : {};
+      const payload = {
+        appointment_date: todayIST(),
+        appointment_time: timeVal + ':00',
         status: 'confirmed'
       };
 
-      let res = await sb.from('appointments').insert([{
-        ...baseData,
-        appointment_date: todayIST(),
-        appointment_time: timeVal + ':00'
-      }]);
+      if ('customer_name' in sample || !('name' in sample)) payload.customer_name = name;
+      else payload.name = name;
 
-      if (res.error) {
-        res = await sb.from('appointments').insert([{
-          ...baseData,
-          booking_date: todayIST(),
-          start_time: timeVal + ':00'
-        }]);
-      }
+      if ('customer_phone' in sample || !('phone' in sample)) payload.customer_phone = phone;
+      else payload.phone = phone;
 
+      if ('service_id' in sample) payload.service_id = svc ? svc.id : null;
+      if ('service_name' in sample && svc) payload.service_name = svc.name;
+      if ('total_amount' in sample) payload.total_amount = svc ? Number(svc.price) : 0;
+      else if ('amount' in sample) payload.amount = svc ? Number(svc.price) : 0;
+      if ('booking_code' in sample) payload.booking_code = code;
+      if ('payment_method' in sample) payload.payment_method = 'cash';
+
+      const res = await sb.from('appointments').insert([payload]);
       btn.textContent = '+ ADD & BLOCK SLOT';
 
       if (res.error) {
@@ -115,4 +113,3 @@ window.alertWaitlistForAppt = async function (apptId) {
     }
   }
 };
-
