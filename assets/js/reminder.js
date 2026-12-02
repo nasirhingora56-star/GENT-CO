@@ -21,61 +21,88 @@
     return new Date(y, m - 1, d, hh, mm, 0);
   }
 
-  async function cancelAppointmentByCode(bookingId, phone, statusTargetEl) {
+  // Cancel directly by appointment database ID
+  window.cancelByApptId = async function (apptId, code, guestName, targetElId) {
+    const targetEl = document.getElementById(targetElId);
     const sb = getSb();
-    if (!sb) {
-      statusTargetEl.innerHTML = '<span style="color:#FCA5A5;">Database not connected. Refresh page.</span>';
-      return;
-    }
-    const cleanCode = bookingId.trim().toUpperCase();
-    const cleanPhone = phone.replace(/\D/g, '').slice(-10);
-    if (!cleanCode || cleanPhone.length < 10) {
-      statusTargetEl.innerHTML = '<span style="color:#FCA5A5;">Please enter valid Booking ID and 10-digit Mobile.</span>';
-      return;
-    }
+    if (!sb) return;
+    if (targetEl) targetEl.innerHTML = '<span style="color:#8C6D3F;">Cancelling...</span>';
 
-    statusTargetEl.innerHTML = '<span style="color:#FDE68A;">Cancelling reservation...</span>';
-
-    const { data, error } = await sb
-      .from('appointments')
-      .select('*')
-      .ilike('booking_code', cleanCode);
-
-    if (error || !data || !data.length) {
-      statusTargetEl.innerHTML = '<span style="color:#FCA5A5;">Booking ID not found. Check ID and try again.</span>';
-      return;
-    }
-
-    const appt = data.find(a => String(a.customer_phone || a.phone || '').replace(/\D/g, '').endsWith(cleanPhone));
-    if (!appt) {
-      statusTargetEl.innerHTML = '<span style="color:#FCA5A5;">Mobile number does not match this Booking ID.</span>';
-      return;
-    }
-
-    if (appt.status === 'cancelled') {
-      statusTargetEl.innerHTML = '<span style="color:#FDE68A;">This appointment is already cancelled.</span>';
-      return;
-    }
-
-    const { error: updErr } = await sb
+    const { error } = await sb
       .from('appointments')
       .update({ status: 'cancelled' })
-      .eq('id', appt.id);
+      .eq('id', apptId);
 
-    if (updErr) {
-      statusTargetEl.innerHTML = `<span style="color:#FCA5A5;">Error: ${updErr.message}</span>`;
+    if (error) {
+      if (targetEl) targetEl.innerHTML = `<span style="color:#B00020;">Error: ${error.message}</span>`;
       return;
     }
 
     if (remTimer) clearInterval(remTimer);
-    const waCancelMsg = encodeURIComponent(`Hello GENT & CO, I have cancelled my appointment (Booking ID: ${cleanCode}, Name: ${appt.customer_name || 'Guest'}).`);
-    statusTargetEl.innerHTML = `
-      <div style="background:#7F1D1D;color:#FEE2E2;padding:12px;border-radius:10px;margin-top:8px;">
-        <strong>✕ Appointment Cancelled (${cleanCode})</strong><br>
-        <small>Your slot has been released.</small><br>
-        <a href="https://wa.me/916353088311?text=${waCancelMsg}" target="_blank" style="display:inline-block;margin-top:8px;background:#25D366;color:#111;padding:7px 14px;border-radius:6px;font-size:12px;font-weight:700;text-decoration:none;">Notify Studio on WhatsApp</a>
-      </div>
-    `;
+    const waCancelMsg = encodeURIComponent(`Hello GENT & CO, I have cancelled my appointment (ID: ${code}, Name: ${guestName}).`);
+    if (targetEl) {
+      targetEl.innerHTML = `
+        <div style="background:#FEE2E2;color:#991B1B;padding:12px;border-radius:10px;margin-top:8px;">
+          <strong>✕ Appointment Cancelled (${code})</strong><br>
+          <small>Your slot is now released.</small><br>
+          <a href="https://wa.me/916353088311?text=${waCancelMsg}" target="_blank" style="display:inline-block;margin-top:8px;background:#25D366;color:#111;padding:7px 14px;border-radius:6px;font-size:12px;font-weight:700;text-decoration:none;">Notify Studio on WhatsApp</a>
+        </div>
+      `;
+    }
+  };
+
+  // Search all active bookings using ONLY 10-digit Mobile Number
+  async function findBookingsByMobile(rawPhone, statusTargetEl) {
+    const sb = getSb();
+    if (!sb) {
+      statusTargetEl.innerHTML = '<span style="color:#B00020;">Database connecting... Please try again in 2 seconds.</span>';
+      return;
+    }
+    const cleanPhone = rawPhone.replace(/\D/g, '').slice(-10);
+    if (cleanPhone.length < 10) {
+      statusTargetEl.innerHTML = '<span style="color:#B00020;">Please enter a valid 10-digit Mobile Number.</span>';
+      return;
+    }
+
+    statusTargetEl.innerHTML = '<span style="color:#8C6D3F;">Searching your bookings...</span>';
+
+    const { data, error } = await sb
+      .from('appointments')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      statusTargetEl.innerHTML = `<span style="color:#B00020;">Error: ${error.message}</span>`;
+      return;
+    }
+
+    const matches = (data || []).filter(a => {
+      const dbPhone = String(a.customer_phone || a.phone || '').replace(/\D/g, '');
+      const isActive = a.status !== 'cancelled' && a.status !== 'completed';
+      return dbPhone.endsWith(cleanPhone) && isActive;
+    });
+
+    if (!matches.length) {
+      statusTargetEl.innerHTML = '<span style="color:#6E5D52;">No active bookings found for this mobile number.</span>';
+      return;
+    }
+
+    statusTargetEl.innerHTML = matches.map((a, idx) => {
+      const code = a.booking_code || String(a.id).slice(0, 8).toUpperCase();
+      const dt = a.appointment_date || a.booking_date || a.date || '';
+      const tm = a.appointment_time || a.start_time || '';
+      const name = a.customer_name || a.name || 'Guest';
+      const boxId = `mobCancelRes_${idx}`;
+      return `
+        <div id="${boxId}" style="margin-top:10px;padding:12px;background:#FAF8F5;border:1px solid #D5CBBF;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;">
+          <div>
+            <div style="font-size:13px;font-weight:700;color:#2B1B12;">${name} • ${code}</div>
+            <div style="font-size:12px;color:#6E5D52;">${dt} ${tm ? 'at ' + tm : ''}</div>
+          </div>
+          <button type="button" onclick="if(confirm('Cancel booking ${code}?')) window.cancelByApptId('${a.id}','${code}','${name.replace(/'/g, '')}','${boxId}')" style="background:#9E2A2B;color:#FFF;border:none;padding:9px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">✕ CANCEL</button>
+        </div>
+      `;
+    }).join('');
   }
 
   function injectLiveReminder(waBtn) {
@@ -125,7 +152,7 @@
       <div id="reminderStatusLine" style="font-size:12px;color:#E5DDD0;margin-bottom:12px;">Alert triggers automatically 10 mins before ${dtMatch[2]}</div>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
         <a href="${calUrl}" target="_blank" style="display:inline-block;background:#C5A059;color:#2B1B12;padding:10px 16px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;">📅 Sync Phone Alarm (10m)</a>
-        ${bookingCode ? `<button type="button" id="quickCancelBtn" style="background:transparent;color:#FCA5A5;border:1px solid #FCA5A5;padding:10px 16px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">✕ Cancel Booking</button>` : ''}
+        ${guestPhone ? `<button type="button" id="quickCancelBtn" style="background:transparent;color:#FCA5A5;border:1px solid #FCA5A5;padding:10px 16px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">✕ Cancel Booking</button>` : ''}
       </div>
       <div id="quickCancelResult" style="margin-top:10px;font-size:13px;"></div>
     `;
@@ -137,7 +164,7 @@
     if (qBtn) {
       qBtn.onclick = () => {
         if (!confirm(`Cancel your booking ${bookingCode}?`)) return;
-        cancelAppointmentByCode(bookingCode, guestPhone, document.getElementById('quickCancelResult'));
+        findBookingsByMobile(guestPhone, document.getElementById('quickCancelResult'));
       };
     }
 
@@ -175,29 +202,27 @@
     }, 1000);
   }
 
-  // --- Standalone "Cancel / Manage Booking" Bar at Bottom of Website ---
+  // --- Mobile-Only Cancel Box at Bottom of Website ---
   function injectCancelBar() {
     if (document.getElementById('gentCancelBar')) return;
     const bar = document.createElement('section');
     bar.id = 'gentCancelBar';
-    bar.style.cssText = 'max-width:520px;margin:30px auto 50px;padding:22px;background:#FFFFFF;border:1px solid #E5DDD0;border-top:3px solid #C5A059;border-radius:14px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,0.06);';
+    bar.style.cssText = 'max-width:480px;margin:30px auto 50px;padding:22px;background:#FFFFFF;border:1px solid #E5DDD0;border-top:3px solid #C5A059;border-radius:14px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,0.06);';
     bar.innerHTML = `
-      <div style="font-size:11px;letter-spacing:2px;color:#8C6D3F;font-weight:700;text-transform:uppercase;">ALREADY BOOKED?</div>
-      <h3 style="font-size:22px;color:#2B1B12;margin:4px 0 6px;">Cancel Your Appointment</h3>
-      <p style="font-size:13px;color:#6E5D52;margin-bottom:14px;">Enter your Booking ID & Mobile Number to release your slot</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
-        <input type="text" id="lookupCancelId" placeholder="Booking ID (e.g. GC-261202-5824)" style="flex:1;min-width:170px;padding:10px 12px;border:1px solid #D5CBBF;border-radius:8px;font-size:13px;" />
-        <input type="tel" id="lookupCancelPhone" placeholder="10-digit Mobile" style="flex:1;min-width:140px;padding:10px 12px;border:1px solid #D5CBBF;border-radius:8px;font-size:13px;" />
-        <button type="button" id="lookupCancelBtn" style="background:#9E2A2B;color:#FFF;border:none;padding:10px 18px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">CANCEL SLOT</button>
+      <div style="font-size:11px;letter-spacing:2px;color:#8C6D3F;font-weight:700;text-transform:uppercase;">MANAGE RESERVATION</div>
+      <h3 style="font-size:22px;color:#2B1B12;margin:4px 0 6px;">Cancel Booking by Mobile</h3>
+      <p style="font-size:13px;color:#6E5D52;margin-bottom:14px;">Enter your 10-digit Mobile Number to find & cancel your slot</p>
+      <div style="display:flex;gap:8px;justify-content:center;">
+        <input type="tel" id="lookupCancelPhone" maxlength="10" placeholder="Enter 10-digit Mobile" style="flex:1;padding:11px 14px;border:1px solid #D5CBBF;border-radius:8px;font-size:14px;" />
+        <button type="button" id="lookupCancelBtn" style="background:#2B1B12;color:#C5A059;border:none;padding:11px 18px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">FIND BOOKING</button>
       </div>
-      <div id="lookupCancelStatus" style="margin-top:10px;font-size:13px;"></div>
+      <div id="lookupCancelStatus" style="margin-top:12px;font-size:13px;"></div>
     `;
     document.body.appendChild(bar);
 
     document.getElementById('lookupCancelBtn').onclick = () => {
-      const code = document.getElementById('lookupCancelId').value;
       const phone = document.getElementById('lookupCancelPhone').value;
-      cancelAppointmentByCode(code, phone, document.getElementById('lookupCancelStatus'));
+      findBookingsByMobile(phone, document.getElementById('lookupCancelStatus'));
     };
   }
 
@@ -214,4 +239,4 @@
     }
   }, 500);
 })();
-                                                   
+      
