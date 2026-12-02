@@ -2,8 +2,23 @@ const sb = window.supabaseClient || window.supabase.createClient('https://aeqjkk
 let allAppts = [], svcMap = {}, settingId = null;
 
 function fmtINR(v) { return '₹' + Number(v || 0).toLocaleString('en-IN'); }
-function fmt12(t) { if (!t) return ''; const [hS, mS] = t.split(':'); let h = parseInt(hS, 10); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return `${h}:${mS} ${ap}`; }
+function fmt12(t) {
+  if (!t) return '';
+  if (t.includes('AM') || t.includes('PM')) return t;
+  const [hS, mS] = t.split(':');
+  let h = parseInt(hS, 10);
+  if (isNaN(h)) return t;
+  const ap = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${h}:${mS} ${ap}`;
+}
 function todayIST() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); }
+
+// Smart field getters for any Supabase column naming
+function getApptDate(a) { return a.appointment_date || a.booking_date || a.date || (a.created_at || '').slice(0, 10); }
+function getApptTime(a) { return a.appointment_time || a.start_time || a.time_slot || a.slot_time || ''; }
+function getApptAmt(a) { return Number(a.total_amount ?? a.amount ?? a.price ?? a.service_price ?? 0); }
+function getApptCode(a) { return a.booking_code || a.reference_code || (a.id ? String(a.id).slice(0, 8).toUpperCase() : '-'); }
 
 document.getElementById('signBtn').onclick = async () => {
   const btn = document.getElementById('signBtn'), err = document.getElementById('errBox');
@@ -45,31 +60,32 @@ async function loadData() {
   svcMap = {}; sList.forEach(s => { svcMap[s.id] = s.name; });
   document.getElementById('servicesList').innerHTML = sList.length ? `<table><thead><tr><th>Service</th><th>Price</th><th>Duration</th><th>Action</th></tr></thead><tbody>${sList.map(s => `<tr><td><strong>${s.name}</strong><br><small>${s.description||''}</small></td><td>${fmtINR(s.price)}</td><td>${s.duration_minutes} mins</td><td><button class="btn-danger" onclick="delSvc('${s.id}')">Delete</button></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No services added.</p>';
 
-  const { data: appts, error: apptErr } = await sb.from('appointments').select('*').order('booking_date', { ascending: false }).order('start_time', { ascending: true });
+  const { data: appts, error: apptErr } = await sb.from('appointments').select('*').order('created_at', { ascending: false });
   if (apptErr) { document.getElementById('todayList').innerHTML = `<p style="color:#B00020;">Database Error: ${apptErr.message}</p>`; return; }
   allAppts = appts || [];
   const today = todayIST(), mPrefix = today.slice(0, 7);
-  const tAppts = allAppts.filter(a => a.booking_date === today && a.status !== 'cancelled');
+  const tAppts = allAppts.filter(a => getApptDate(a) === today && a.status !== 'cancelled');
 
   document.getElementById('kToday').textContent = tAppts.length;
-  document.getElementById('kTodayRev').textContent = fmtINR(tAppts.filter(a => a.status === 'completed').reduce((s, a) => s + Number(a.total_amount || 0), 0));
-  document.getElementById('kMonthRev').textContent = fmtINR(allAppts.filter(a => (a.booking_date || '').startsWith(mPrefix) && a.status === 'completed').reduce((s, a) => s + Number(a.total_amount || 0), 0));
+  document.getElementById('kTodayRev').textContent = fmtINR(tAppts.filter(a => a.status === 'completed').reduce((s, a) => s + getApptAmt(a), 0));
+  document.getElementById('kMonthRev').textContent = fmtINR(allAppts.filter(a => getApptDate(a).startsWith(mPrefix) && a.status === 'completed').reduce((s, a) => s + getApptAmt(a), 0));
   document.getElementById('kTotal').textContent = allAppts.length;
-  document.getElementById('kPend').textContent = allAppts.filter(a => a.status === 'pending' || a.status === 'confirmed').length;
+  document.getElementById('kPend').textContent = allAppts.filter(a => !a.status || a.status === 'pending' || a.status === 'confirmed').length;
   document.getElementById('kDone').textContent = allAppts.filter(a => a.status === 'completed').length;
   document.getElementById('kCanc').textContent = allAppts.filter(a => a.status === 'cancelled').length;
 
-  document.getElementById('todayList').innerHTML = tAppts.length ? `<table><thead><tr><th>Time</th><th>Client</th><th>Service</th><th>Amount</th><th>Status</th></tr></thead><tbody>${tAppts.map(a => `<tr><td>${fmt12(a.start_time)}</td><td><strong>${a.customer_name}</strong><br><small>${a.customer_phone}</small></td><td>${svcMap[a.service_id] || a.service_name || 'Service'}</td><td>${fmtINR(a.total_amount)}</td><td><span class="badge badge-${a.status}">${a.status}</span></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No appointments scheduled for today.</p>';
+  const scheduleRows = tAppts.length ? tAppts : allAppts.slice(0, 10);
+  document.getElementById('todayList').innerHTML = scheduleRows.length ? `<table><thead><tr><th>Date & Time</th><th>Client</th><th>Service</th><th>Amount</th><th>Status</th></tr></thead><tbody>${scheduleRows.map(a => `<tr><td>${getApptDate(a)}<br><small>${fmt12(getApptTime(a))}</small></td><td><strong>${a.customer_name || a.name || '-'}</strong><br><small>${a.customer_phone || a.phone || ''}</small></td><td>${svcMap[a.service_id] || a.service_name || a.service || 'Service'}</td><td>${fmtINR(getApptAmt(a))}</td><td><span class="badge badge-${a.status || 'confirmed'}">${a.status || 'confirmed'}</span></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No appointments found yet.</p>';
   renderBookings();
 
   const done = allAppts.filter(a => a.status === 'completed');
-  document.getElementById('paymentsList').innerHTML = done.length ? `<table><thead><tr><th>Code</th><th>Date</th><th>Customer</th><th>Amount</th></tr></thead><tbody>${done.map(p => `<tr><td>${p.booking_code||'-'}</td><td>${p.booking_date}</td><td>${p.customer_name}</td><td><strong>${fmtINR(p.total_amount)}</strong></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No completed payments yet.</p>';
+  document.getElementById('paymentsList').innerHTML = done.length ? `<table><thead><tr><th>Code</th><th>Date</th><th>Customer</th><th>Amount</th></tr></thead><tbody>${done.map(p => `<tr><td>${getApptCode(p)}</td><td>${getApptDate(p)}</td><td>${p.customer_name || p.name || '-'}</td><td><strong>${fmtINR(getApptAmt(p))}</strong></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No completed payments yet.</p>';
 
   const { data: custs } = await sb.from('customers').select('*').order('created_at', { ascending: false });
-  document.getElementById('customersList').innerHTML = (custs && custs.length) ? `<table><thead><tr><th>Name</th><th>Phone</th><th>Visits</th><th>Total Spend</th></tr></thead><tbody>${custs.map(c => `<tr><td><strong>${c.full_name}</strong></td><td>${c.phone}</td><td>${c.total_visits||1}</td><td>${fmtINR(c.total_spent||0)}</td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No customers recorded yet.</p>';
+  document.getElementById('customersList').innerHTML = (custs && custs.length) ? `<table><thead><tr><th>Name</th><th>Phone</th><th>Visits</th><th>Total Spend</th></tr></thead><tbody>${custs.map(c => `<tr><td><strong>${c.full_name || c.name || '-'}</strong></td><td>${c.phone || '-'}</td><td>${c.total_visits || 1}</td><td>${fmtINR(c.total_spent || 0)}</td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No customers recorded yet.</p>';
 
-  const { data: blks } = await sb.from('blocked_slots').select('*').order('block_date', { ascending: false });
-  document.getElementById('blocksList').innerHTML = (blks && blks.length) ? `<table><thead><tr><th>Date</th><th>Time</th><th>Reason</th><th>Action</th></tr></thead><tbody>${blks.map(b => `<tr><td>${b.block_date}</td><td>${b.is_full_day?'Full Day':`${fmt12(b.start_time)} - ${fmt12(b.end_time)}`}</td><td>${b.reason||'-'}</td><td><button class="btn-danger" onclick="delBlock('${b.id}')">Unblock</button></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No blocked slots.</p>';
+  const { data: blks } = await sb.from('blocked_slots').select('*').order('created_at', { ascending: false });
+  document.getElementById('blocksList').innerHTML = (blks && blks.length) ? `<table><thead><tr><th>Date</th><th>Time</th><th>Reason</th><th>Action</th></tr></thead><tbody>${blks.map(b => `<tr><td>${b.block_date || b.date || '-'}</td><td>${b.is_full_day?'Full Day':`${fmt12(b.start_time)} - ${fmt12(b.end_time)}`}</td><td>${b.reason||'-'}</td><td><button class="btn-danger" onclick="delBlock('${b.id}')">Unblock</button></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No blocked slots.</p>';
 
   const { data: st } = await sb.from('salon_settings').select('*').limit(1).single();
   if (st) {
@@ -84,12 +100,12 @@ async function loadData() {
 
 function renderBookings() {
   const d = document.getElementById('fDate').value, st = document.getElementById('fStatus').value, q = document.getElementById('fSearch').value.trim().toLowerCase();
-  const list = allAppts.filter(a => (!d || a.booking_date === d) && (st === 'all' || a.status === st) && (!q || `${a.booking_code||''} ${a.customer_name||''} ${a.customer_phone||''}`.toLowerCase().includes(q)));
-  document.getElementById('bookingsList').innerHTML = list.length ? `<table><thead><tr><th>Code</th><th>Date & Time</th><th>Customer</th><th>Service</th><th>Status</th><th>Update</th></tr></thead><tbody>${list.map(a => `<tr><td><strong>${a.booking_code||'-'}</strong></td><td>${a.booking_date}<br><small>${fmt12(a.start_time)}</small></td><td>${a.customer_name}<br><small>${a.customer_phone}</small></td><td>${svcMap[a.service_id] || a.service_name || '-'}<br><strong>${fmtINR(a.total_amount)}</strong></td><td><span class="badge badge-${a.status}">${a.status}</span></td><td><select onchange="setStatus('${a.id}',this.value)"><option value="confirmed" ${a.status==='confirmed'?'selected':''}>Confirmed</option><option value="completed" ${a.status==='completed'?'selected':''}>Completed (Paid)</option><option value="cancelled" ${a.status==='cancelled'?'selected':''}>Cancelled</option></select></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No bookings found.</p>';
+  const list = allAppts.filter(a => (!d || getApptDate(a) === d) && (st === 'all' || (a.status || 'confirmed') === st) && (!q || `${getApptCode(a)} ${a.customer_name||a.name||''} ${a.customer_phone||a.phone||''}`.toLowerCase().includes(q)));
+  document.getElementById('bookingsList').innerHTML = list.length ? `<table><thead><tr><th>Code</th><th>Date & Time</th><th>Customer</th><th>Service</th><th>Status</th><th>Update</th></tr></thead><tbody>${list.map(a => `<tr><td><strong>${getApptCode(a)}</strong></td><td>${getApptDate(a)}<br><small>${fmt12(getApptTime(a))}</small></td><td>${a.customer_name || a.name || '-'}<br><small>${a.customer_phone || a.phone || ''}</small></td><td>${svcMap[a.service_id] || a.service_name || a.service || '-'}<br><strong>${fmtINR(getApptAmt(a))}</strong></td><td><span class="badge badge-${a.status || 'confirmed'}">${a.status || 'confirmed'}</span></td><td><select onchange="setStatus('${a.id}',this.value)"><option value="confirmed" ${(a.status||'confirmed')==='confirmed'?'selected':''}>Confirmed</option><option value="completed" ${a.status==='completed'?'selected':''}>Completed (Paid)</option><option value="cancelled" ${a.status==='cancelled'?'selected':''}>Cancelled</option></select></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No bookings found.</p>';
 }
 
 ['fDate','fStatus','fSearch'].forEach(id => document.getElementById(id).addEventListener('input', renderBookings));
-window.setStatus = async (id, status) => { await sb.from('appointments').update({ status, payment_status: status === 'completed' ? 'paid' : 'pending' }).eq('id', id); loadData(); };
+window.setStatus = async (id, status) => { await sb.from('appointments').update({ status }).eq('id', id); loadData(); };
 document.getElementById('addSvcBtn').onclick = async () => {
   const name = document.getElementById('sName').value.trim(), price = Number(document.getElementById('sPrice').value), duration_minutes = Number(document.getElementById('sDur').value || 30), description = document.getElementById('sDesc').value.trim();
   if (!name) return;
@@ -110,7 +126,7 @@ document.getElementById('saveSetBtn').onclick = async () => {
   alert('Studio Settings Saved!');
 };
 document.getElementById('csvBtn').onclick = () => {
-  const rows = [['Code','Date','Time','Customer','Phone','Amount','Status'], ...allAppts.map(a => [a.booking_code,a.booking_date,a.start_time,a.customer_name,a.customer_phone,a.total_amount,a.status])];
+  const rows = [['Code','Date','Time','Customer','Phone','Amount','Status'], ...allAppts.map(a => [getApptCode(a),getApptDate(a),getApptTime(a),a.customer_name||a.name,a.customer_phone||a.phone,getApptAmt(a),a.status])];
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(v => `"${v||''}"`).join(',')).join('\n')], { type: 'text/csv' })); a.download = `GENT-CO-${todayIST()}.csv`; a.click();
 };
 
@@ -142,4 +158,4 @@ document.getElementById('dlQrBtn').onclick = () => {
   const { data: { session } } = await sb.auth.getSession();
   if (session) enterDashboard(session.user.email);
 })();
-
+                                                                                                                                                                                                                                                                                                                                                                                                    
