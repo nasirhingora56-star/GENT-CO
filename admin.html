@@ -1,344 +1,323 @@
 <!DOCTYPE html>
 <html lang="en">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <head>
+<head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GENT &amp; CO | Owner Management Portal</title>
+  <title>GENT & CO | Studio Command</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/css/theme.css" />
-  <link rel="stylesheet" href="assets/css/admin.css" />
+  <link rel="stylesheet" href="assets/css/styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
-<body>
+<body class="admin-body">
 
-  <!-- Secure Login Screen -->
-  <div id="authScreen" class="auth-screen">
-    <div class="auth-card">
-      <div style="text-align:center; margin-bottom:1.75rem;">
-        <h1 style="font-size:1.9rem; letter-spacing:0.12em; color:var(--chocolate-dark);">GENT &amp; CO</h1>
-        <p style="color:var(--text-muted); font-size:0.88rem;">Owner &amp; Studio Management Login</p>
-      </div>
-      <form id="loginForm">
+  <!-- LOGIN SCREEN -->
+  <section id="adminLoginSection" class="admin-login-wrap">
+    <div class="admin-login-card">
+      <h1>GENT & CO</h1>
+      <p class="subtitle">Owner & Studio Management Login</p>
+      <form id="adminLoginForm">
         <div class="form-group">
-          <label for="loginEmail">Owner Email</label>
-          <input type="email" id="loginEmail" class="form-control" required />
+          <label for="adminEmail">Owner Email</label>
+          <input type="email" id="adminEmail" required placeholder="gentandco@gmail.com" />
         </div>
         <div class="form-group">
-          <label for="loginPassword">Password</label>
-          <input type="password" id="loginPassword" class="form-control" required />
+          <label for="adminPassword">Password</label>
+          <input type="password" id="adminPassword" required placeholder="••••••••••••" />
         </div>
-        <p id="authError" style="color:var(--danger); font-size:0.85rem; margin-bottom:1rem;"></p>
-        <button type="submit" class="btn btn-primary" style="width:100%;">Sign In to Studio</button>
+        <p id="loginErrorMsg" class="error-text" style="display:none;"></p>
+        <button type="submit" class="btn-primary full-width">SIGN IN TO STUDIO</button>
       </form>
-      <div style="text-align:center; margin-top:1.25rem;">
-        <a href="index.html" style="font-size:0.85rem; color:var(--text-muted);">&larr; Back to Customer Website</a>
+      <div style="text-align:center; margin-top:16px;">
+        <a href="index.html" class="back-link">← Back to Customer Website</a>
       </div>
     </div>
-  </div>
+  </section>
 
-  <!-- Authenticated Admin Workspace -->
-  <div id="dashboardApp" class="admin-layout" style="display:none;">
-    <aside class="sidebar">
-      <div>
-        <div style="padding:0 0.75rem;">
-          <h2 style="color:#FFFFFF; letter-spacing:0.12em; font-size:1.35rem;">GENT &amp; CO</h2>
-          <span style="color:var(--gold-accent); font-size:0.72rem; text-transform:uppercase; letter-spacing:0.15em;">Studio Command</span>
-        </div>
-        <ul class="sidebar-nav">
-          <li><button class="sidebar-btn active" data-tab="overview">Dashboard Overview</button></li>
-          <li><button class="sidebar-btn" data-tab="bookings">Booking Management</button></li>
-          <li><button class="sidebar-btn" data-tab="calendar">Calendar &amp; Block Slots</button></li>
-          <li><button class="sidebar-btn" data-tab="services">Services &amp; Pricing</button></li>
-          <li><button class="sidebar-btn" data-tab="customers">Customer CRM</button></li>
-          <li><button class="sidebar-btn" data-tab="payments">Payments &amp; Reports</button></li>
-          <li><button class="sidebar-btn" data-tab="settings">Studio Settings</button></li>
-        </ul>
+  <!-- MAIN ADMIN DASHBOARD -->
+  <div id="adminDashboardWrap" style="display:none;">
+    <header class="admin-header">
+      <div class="admin-brand">
+        <h1>GENT & CO</h1>
+        <span>STUDIO COMMAND</span>
       </div>
-      <div style="margin-top:2rem;">
-        <button id="logoutBtn" class="btn btn-outline" style="width:100%; color:#FAF6F0; border-color:rgba(255,255,255,0.25);">Sign Out</button>
-      </div>
-    </aside>
+      <nav class="admin-nav">
+        <button type="button" class="nav-tab active" data-tab="overview">Dashboard Overview</button>
+        <button type="button" class="nav-tab" data-tab="bookings">Booking Management</button>
+        <button type="button" class="nav-tab" data-tab="calendar">Calendar & Block Slots</button>
+        <button type="button" class="nav-tab" data-tab="services">Services & Pricing</button>
+        <button type="button" class="nav-tab" data-tab="customers">Customer CRM</button>
+        <button type="button" class="nav-tab" data-tab="payments">Payments & Reports</button>
+        <button type="button" class="nav-tab" data-tab="settings">Studio Settings</button>
+        <button type="button" class="nav-tab" data-tab="qrcode">Studio QR</button>
+      </nav>
+      <button type="button" id="adminLogoutBtn" class="btn-outline-light full-width">SIGN OUT</button>
+    </header>
 
-    <main class="main-content">
-      <div class="topbar">
-        <div>
-          <h1 id="pageTitle" style="font-size:1.9rem; color:var(--chocolate-dark);">Dashboard Overview</h1>
-          <p id="ownerGreeting" style="color:var(--text-muted); font-size:0.88rem;"></p>
-        </div>
-        <a href="index.html" target="_blank" class="btn btn-outline btn-xs">View Live Website</a>
-      </div>
-
-      <!-- TAB 1: OVERVIEW -->
-      <section id="tab-overview" class="admin-tab active">
-        <div class="kpi-grid">
-          <div class="kpi-card"><div class="kpi-label">Today's Appointments</div><div class="kpi-value" id="kpiTodayCount">0</div></div>
-          <div class="kpi-card"><div class="kpi-label">Today's Revenue</div><div class="kpi-value" id="kpiTodayRev">₹0</div></div>
-          <div class="kpi-card"><div class="kpi-label">Monthly Revenue</div><div class="kpi-value" id="kpiMonthRev">₹0</div></div>
-          <div class="kpi-card"><div class="kpi-label">Total Bookings</div><div class="kpi-value" id="kpiTotalBookings">0</div></div>
-          <div class="kpi-card"><div class="kpi-label">Pending</div><div class="kpi-value" id="kpiPending">0</div></div>
-          <div class="kpi-card"><div class="kpi-label">Completed</div><div class="kpi-value" id="kpiCompleted">0</div></div>
-          <div class="kpi-card"><div class="kpi-label">Cancelled</div><div class="kpi-value" id="kpiCancelled">0</div></div>
-        </div>
-
-        <div class="panel-card">
-          <h3 style="margin-bottom:1rem;">Today's Schedule</h3>
-          <div class="table-responsive">
-            <table>
-              <thead>
-                <tr>
-                  <th>Time</th>
-                  <th>Booking ID</th>
-                  <th>Customer</th>
-                  <th>Service</th>
-                  <th>Payment</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="todayScheduleBody"></tbody>
-            </table>
+    <main class="admin-main">
+      <!-- 1. OVERVIEW -->
+      <section id="tab-overview" class="admin-tab">
+        <div class="tab-top-bar">
+          <div>
+            <h2>Dashboard Overview</h2>
+            <p id="adminOwnerLabel" class="muted-text">Signed in as GENT & CO Owner</p>
           </div>
+          <a href="index.html" target="_blank" class="btn-secondary">VIEW LIVE WEBSITE</a>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card"><span>TODAY'S APPOINTMENTS</span><strong id="kpiTodayCount">0</strong></div>
+          <div class="kpi-card"><span>TODAY'S REVENUE</span><strong id="kpiTodayRev">₹0</strong></div>
+          <div class="kpi-card"><span>MONTHLY REVENUE</span><strong id="kpiMonthRev">₹0</strong></div>
+          <div class="kpi-card"><span>TOTAL BOOKINGS</span><strong id="kpiTotalCount">0</strong></div>
+          <div class="kpi-card"><span>PENDING</span><strong id="kpiPendingCount">0</strong></div>
+          <div class="kpi-card"><span>COMPLETED</span><strong id="kpiCompletedCount">0</strong></div>
+          <div class="kpi-card"><span>CANCELLED</span><strong id="kpiCancelledCount">0</strong></div>
+        </div>
+
+        <div class="admin-card">
+          <h3>Today's Schedule</h3>
+          <div id="todayScheduleList" class="table-responsive"></div>
         </div>
       </section>
 
-      <!-- TAB 2: BOOKING MANAGEMENT -->
-      <section id="tab-bookings" class="admin-tab">
-        <div class="panel-card">
+      <!-- 2. BOOKINGS -->
+      <section id="tab-bookings" class="admin-tab" style="display:none;">
+        <div class="tab-top-bar">
+          <div>
+            <h2>Booking Management</h2>
+            <p class="muted-text">Manage customer appointments and studio walk-ins</p>
+          </div>
+          <a href="index.html" target="_blank" class="btn-secondary">VIEW LIVE WEBSITE</a>
+        </div>
+
+        <div class="admin-card">
           <div class="filter-bar">
-            <input type="text" id="bookingSearch" class="form-control" style="max-width:260px;" placeholder="Search name, phone, or ID..." />
-            <input type="date" id="bookingDateFilter" class="form-control" style="max-width:180px;" />
-            <select id="bookingStatusFilter" class="form-control" style="max-width:170px;">
+            <input type="date" id="filterBookingDate" />
+            <select id="filterBookingStatus">
               <option value="all">All Statuses</option>
-              <option value="pending">Pending</option>
               <option value="confirmed">Confirmed</option>
+              <option value="pending">Pending</option>
               <option value="completed">Completed</option>
               <option value="cancelled">Cancelled</option>
-              <option value="rejected">Rejected</option>
             </select>
-            <button id="clearFiltersBtn" class="btn btn-outline btn-xs">Reset</button>
+            <input type="text" id="filterBookingSearch" placeholder="Search name, phone, GC-ID..." />
+            <button type="button" id="resetBookingFilters" class="btn-secondary">Reset</button>
           </div>
-
-          <div class="table-responsive">
-            <table>
-              <thead>
-                <tr>
-                  <th>Booking ID</th>
-                  <th>Date &amp; Time</th>
-                  <th>Customer</th>
-                  <th>Service</th>
-                  <th>Amount / Paid</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="allBookingsBody"></tbody>
-            </table>
-          </div>
+          <div id="bookingsTableWrap" class="table-responsive"></div>
         </div>
       </section>
 
-      <!-- TAB 3: CALENDAR & BLOCKED SLOTS -->
-      <section id="tab-calendar" class="admin-tab">
-        <div class="grid-2">
-          <div class="panel-card">
-            <h3 style="margin-bottom:1rem;">Block Date or Time Window</h3>
-            <form id="blockSlotForm">
-              <div class="form-group">
-                <label for="blockDate">Date</label>
-                <input type="date" id="blockDate" class="form-control" required />
-              </div>
-              <div class="form-group">
-                <label><input type="checkbox" id="blockFullDay" /> Block Entire Day</label>
-              </div>
-              <div id="blockTimeInputs" class="grid-2">
-                <div class="form-group">
-                  <label for="blockStart">Start Time</label>
-                  <input type="time" id="blockStart" class="form-control" value="13:00" />
-                </div>
-                <div class="form-group">
-                  <label for="blockEnd">End Time</label>
-                  <input type="time" id="blockEnd" class="form-control" value="14:00" />
-                </div>
-              </div>
-              <div class="form-group">
-                <label for="blockReason">Reason (e.g., Lunch Break, Personal Leave)</label>
-                <input type="text" id="blockReason" class="form-control" placeholder="Lunch break" />
-              </div>
-              <button type="submit" class="btn btn-primary">Save Block</button>
-            </form>
-          </div>
-
-          <div class="panel-card">
-            <h3 style="margin-bottom:1rem;">Active Blocked Dates &amp; Slots</h3>
-            <div class="table-responsive">
-              <table>
-                <thead>
-                  <tr><th>Date</th><th>Window</th><th>Reason</th><th>Action</th></tr>
-                </thead>
-                <tbody id="blockedSlotsBody"></tbody>
-              </table>
-            </div>
+      <!-- 3. CALENDAR & BLOCK SLOTS -->
+      <section id="tab-calendar" class="admin-tab" style="display:none;">
+        <div class="tab-top-bar">
+          <div>
+            <h2>Calendar & Block Slots</h2>
+            <p class="muted-text">Block lunch breaks, personal time, or full days off</p>
           </div>
         </div>
 
-        <div class="panel-card">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1rem;">
-            <h3>Daily &amp; 7-Day Schedule View</h3>
-            <input type="date" id="calendarStartDate" class="form-control" style="max-width:200px;" />
-          </div>
-          <div id="weeklyCalendarGrid" class="grid-2"></div>
+        <div class="admin-card">
+          <h3>Block Time / Holiday</h3>
+          <form id="blockSlotForm" class="grid-form">
+            <div class="form-group">
+              <label>Date</label>
+              <input type="date" id="blockDate" required />
+            </div>
+            <div class="form-group">
+              <label>Block Type</label>
+              <select id="blockType">
+                <option value="partial">Specific Time Range</option>
+                <option value="full">Full Day Closed</option>
+              </select>
+            </div>
+            <div class="form-group" id="blockStartWrap">
+              <label>Start Time</label>
+              <input type="time" id="blockStartTime" value="13:00" />
+            </div>
+            <div class="form-group" id="blockEndWrap">
+              <label>End Time</label>
+              <input type="time" id="blockEndTime" value="14:00" />
+            </div>
+            <div class="form-group">
+              <label>Reason</label>
+              <input type="text" id="blockReason" placeholder="Lunch Break / Personal Leave" required />
+            </div>
+            <button type="submit" class="btn-primary">BLOCK SLOT</button>
+          </form>
+        </div>
+
+        <div class="admin-card">
+          <h3>Active Blocked Slots</h3>
+          <div id="blockedSlotsList" class="table-responsive"></div>
         </div>
       </section>
 
-      <!-- TAB 4: SERVICE MANAGEMENT -->
-      <section id="tab-services" class="admin-tab">
-        <div class="panel-card">
-          <h3 style="margin-bottom:1rem;">Add / Edit Service</h3>
-          <form id="serviceForm" class="grid-2">
-            <input type="hidden" id="editServiceId" />
+      <!-- 4. SERVICES & PRICING -->
+      <section id="tab-services" class="admin-tab" style="display:none;">
+        <div class="tab-top-bar">
+          <div>
+            <h2>Services & Pricing</h2>
+            <p class="muted-text">Add or update salon menu rates and durations</p>
+          </div>
+          <a href="index.html" target="_blank" class="btn-secondary">VIEW LIVE WEBSITE</a>
+        </div>
+
+        <div class="admin-card">
+          <h3>Add / Edit Service</h3>
+          <form id="serviceForm" class="grid-form">
+            <input type="hidden" id="serviceId" />
             <div class="form-group">
-              <label for="srvName">Service Name</label>
-              <input type="text" id="srvName" class="form-control" required />
+              <label>Service Name</label>
+              <input type="text" id="serviceName" placeholder="Classic Haircut" required />
             </div>
             <div class="form-group">
-              <label for="srvPrice">Price (₹ INR)</label>
-              <input type="number" id="srvPrice" class="form-control" min="0" step="1" required />
+              <label>Price (₹ INR)</label>
+              <input type="number" id="servicePrice" placeholder="300" min="0" required />
             </div>
             <div class="form-group">
-              <label for="srvDuration">Duration (Minutes)</label>
-              <select id="srvDuration" class="form-control">
-                <option value="15">15 mins</option>
-                <option value="30" selected>30 mins</option>
-                <option value="45">45 mins</option>
-                <option value="60">60 mins</option>
-                <option value="75">75 mins</option>
-                <option value="90">90 mins</option>
+              <label>Duration (Minutes)</label>
+              <input type="number" id="serviceDuration" placeholder="30" min="10" step="5" required />
+            </div>
+            <div class="form-group">
+              <label>Status</label>
+              <select id="serviceActive">
+                <option value="true">Active (Visible)</option>
+                <option value="false">Hidden</option>
               </select>
             </div>
-            <div class="form-group">
-              <label for="srvActive">Status</label>
-              <select id="srvActive" class="form-control">
-                <option value="true">Active (Visible to Customers)</option>
-                <option value="false">Inactive (Hidden)</option>
-              </select>
+            <div class="form-group full-span">
+              <label>Description</label>
+              <input type="text" id="serviceDesc" placeholder="Precision scissor & clipper cut with styling" />
             </div>
-            <div class="form-group" style="grid-column:1/-1;">
-              <label for="srvDesc">Description</label>
-              <input type="text" id="srvDesc" class="form-control" required />
-            </div>
-            <div>
-              <button type="submit" class="btn btn-primary">Save Service</button>
-              <button type="button" id="resetServiceFormBtn" class="btn btn-outline">Clear</button>
+            <div style="display:flex; gap:10px;">
+              <button type="submit" class="btn-primary">SAVE SERVICE</button>
+              <button type="button" id="clearServiceForm" class="btn-secondary">CLEAR</button>
             </div>
           </form>
         </div>
 
-        <div class="panel-card">
-          <h3 style="margin-bottom:1rem;">Service Catalog</h3>
-          <div class="table-responsive">
-            <table>
-              <thead>
-                <tr><th>Service</th><th>Price</th><th>Duration</th><th>Status</th><th>Actions</th></tr>
-              </thead>
-              <tbody id="servicesAdminBody"></tbody>
-            </table>
-          </div>
+        <div class="admin-card">
+          <h3>Service Catalog</h3>
+          <div id="servicesTableWrap" class="table-responsive"></div>
         </div>
       </section>
 
-      <!-- TAB 5: CUSTOMER CRM -->
-      <section id="tab-customers" class="admin-tab">
-        <div class="panel-card">
-          <h3 style="margin-bottom:1rem;">Client Directory</h3>
-          <div class="table-responsive">
-            <table>
-              <thead>
-                <tr><th>Client Name</th><th>Phone</th><th>Completed Visits</th><th>Total Spending</th><th>Joined</th></tr>
-              </thead>
-              <tbody id="customersBody"></tbody>
-            </table>
+      <!-- 5. CUSTOMER CRM -->
+      <section id="tab-customers" class="admin-tab" style="display:none;">
+        <div class="tab-top-bar">
+          <div>
+            <h2>Customer CRM</h2>
+            <p class="muted-text">Client visit history and total spend</p>
           </div>
+        </div>
+        <div class="admin-card">
+          <div id="customersTableWrap" class="table-responsive"></div>
         </div>
       </section>
 
-      <!-- TAB 6: PAYMENTS & REPORTS -->
-      <section id="tab-payments" class="admin-tab">
-        <div class="panel-card">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1rem;">
-            <h3>Transaction Ledger &amp; Revenue Reports</h3>
-            <button id="exportCsvBtn" class="btn btn-gold btn-xs">Download CSV Report</button>
+      <!-- 6. PAYMENTS & REPORTS -->
+      <section id="tab-payments" class="admin-tab" style="display:none;">
+        <div class="tab-top-bar">
+          <div>
+            <h2>Payments & Reports</h2>
+            <p class="muted-text">Studio UPI & Cash collections</p>
           </div>
-          <div class="table-responsive">
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Booking ID</th>
-                  <th>Razorpay Payment ID</th>
-                  <th>Type</th>
-                  <th>Amount</th>
-                  <th>Status</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody id="paymentsBody"></tbody>
-            </table>
-          </div>
+          <button type="button" id="exportCsvBtn" class="btn-secondary">EXPORT CSV REPORT</button>
+        </div>
+        <div class="admin-card">
+          <div id="paymentsTableWrap" class="table-responsive"></div>
         </div>
       </section>
 
-      <!-- TAB 7: STUDIO SETTINGS -->
-      <section id="tab-settings" class="admin-tab">
-        <div class="panel-card">
-          <h3 style="margin-bottom:1rem;">Salon Operations &amp; Payment Settings</h3>
-          <form id="settingsForm" class="grid-2">
+      <!-- 7. STUDIO SETTINGS -->
+      <section id="tab-settings" class="admin-tab" style="display:none;">
+        <div class="tab-top-bar">
+          <div>
+            <h2>Studio Settings</h2>
+            <p class="muted-text">Configure studio hours, holiday, and WhatsApp</p>
+          </div>
+          <a href="index.html" target="_blank" class="btn-secondary">VIEW LIVE WEBSITE</a>
+        </div>
+
+        <div class="admin-card">
+          <h3>Salon Operations & Payment Settings</h3>
+          <form id="studioSettingsForm" class="grid-form">
             <div class="form-group">
-              <label for="setOpening">Opening Time</label>
-              <input type="time" id="setOpening" class="form-control" required />
+              <label>Opening Time</label>
+              <select id="settingOpenTime">
+                <option value="07:00">07:00</option>
+                <option value="08:00">08:00</option>
+                <option value="09:00">09:00</option>
+                <option value="10:00">10:00</option>
+              </select>
             </div>
             <div class="form-group">
-              <label for="setClosing">Closing Time</label>
-              <input type="time" id="setClosing" class="form-control" required />
+              <label>Closing Time</label>
+              <select id="settingCloseTime">
+                <option value="19:00">19:00</option>
+                <option value="20:00">20:00</option>
+                <option value="21:00">21:00</option>
+                <option value="22:00">22:00</option>
+              </select>
             </div>
             <div class="form-group">
-              <label for="setHoliday">Weekly Holiday</label>
-              <select id="setHoliday" class="form-control">
+              <label>Weekly Holiday</label>
+              <select id="settingHoliday">
+                <option value="6">Saturday</option>
                 <option value="0">Sunday</option>
                 <option value="1">Monday</option>
                 <option value="2">Tuesday</option>
                 <option value="3">Wednesday</option>
                 <option value="4">Thursday</option>
                 <option value="5">Friday</option>
-                <option value="6">Saturday</option>
+                <option value="-1">None (Open All Days)</option>
               </select>
             </div>
             <div class="form-group">
-              <label for="setWhatsapp">Salon WhatsApp Number (with 91)</label>
-              <input type="text" id="setWhatsapp" class="form-control" required />
+              <label>Salon WhatsApp Number (with 91)</label>
+              <input type="text" id="settingWhatsapp" placeholder="916353088311" required />
             </div>
             <div class="form-group">
-              <label for="setPayMode">Online Payment Mode</label>
-              <select id="setPayMode" class="form-control">
-                <option value="both">Allow Full Payment &amp; Advance Deposit</option>
-                <option value="full">Full Online Payment Only</option>
-                <option value="advance">Advance Deposit Only</option>
-                <option value="pay_at_salon">Pay at Salon Only</option>
+              <label>Payment Collection Mode</label>
+              <select id="settingPaymentMode">
+                <option value="pay_at_salon">UPI / Cash at Studio Only</option>
               </select>
             </div>
             <div class="form-group">
-              <label for="setAdvancePct">Advance Payment Percentage (%)</label>
-              <input type="number" id="setAdvancePct" class="form-control" min="5" max="90" required />
+              <label>Salon Address</label>
+              <input type="text" id="settingAddress" placeholder="Jam Rojivada, Gujarat" required />
             </div>
-            <div class="form-group" style="grid-column:1/-1;">
-              <label for="setAddress">Salon Address</label>
-              <input type="text" id="setAddress" class="form-control" required />
-            </div>
-            <div>
-              <button type="submit" class="btn btn-primary">Save Studio Configuration</button>
-            </div>
+            <button type="submit" class="btn-primary">SAVE STUDIO CONFIGURATION</button>
           </form>
+        </div>
+      </section>
+
+      <!-- 8. STUDIO QR CODE -->
+      <section id="tab-qrcode" class="admin-tab" style="display:none;">
+        <div class="tab-top-bar">
+          <div>
+            <h2>Studio Scan-to-Book QR</h2>
+            <p class="muted-text">Print or download this QR standee for your salon mirror & reception</p>
+          </div>
+          <a href="index.html" target="_blank" class="btn-secondary">VIEW LIVE WEBSITE</a>
+        </div>
+
+        <div class="admin-card" style="text-align:center; max-width:440px; margin:20px auto; padding:32px 24px; border:2px solid #C5A059;">
+          <p style="letter-spacing:3px; font-size:11px; color:#8C6D3F; margin-bottom:6px; text-transform:uppercase;">GENT & CO</p>
+          <h3 style="font-size:24px; margin-bottom:6px;">Scan to Book Your Chair</h3>
+          <p style="font-size:13px; opacity:0.8; margin-bottom:22px;">Instant Slot Confirmation • UPI / Cash at Studio</p>
+
+          <div id="studioQrBox" style="display:inline-block; padding:18px; background:#FFFFFF; border:2px solid #2B1B12; border-radius:12px;"></div>
+
+          <p id="studioQrUrl" style="font-size:12px; margin-top:16px; font-weight:600; word-break:break-all;"></p>
+
+          <div style="margin-top:22px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+            <button type="button" id="downloadQrBtn" class="btn-primary">DOWNLOAD QR POSTER</button>
+            <button type="button" onclick="window.print()" class="btn-secondary">PRINT STANDEE</button>
+          </div>
         </div>
       </section>
     </main>
@@ -347,5 +326,5 @@
   <script src="assets/js/config.js"></script>
   <script src="assets/js/admin.js"></script>
 </body>
-  </html>
-
+          </html>
+          
