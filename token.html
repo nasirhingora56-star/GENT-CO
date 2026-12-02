@@ -443,12 +443,9 @@
 
   <script>
     function getClient() {
-      if (window.supabaseClient) return window.supabaseClient;
-      if (typeof sb !== 'undefined') return sb;
-      return window.supabase.createClient(
-        window.SUPABASE_URL || 'https://aeqjkkserdrygbhmdpyf.supabase.co',
-        window.SUPABASE_ANON_KEY || window.SUPABASE_KEY || 'sb_publishable_7YoyWjfPmVnHu6HunpKzNg_EGu1d8vF'
-      );
+      var u = window.SUPABASE_URL || (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : 'https://aeqjkkserdrygbhmdpyf.supabase.co');
+      var k = window.SUPABASE_ANON_KEY || (typeof SUPABASE_ANON_KEY !== 'undefined' ? SUPABASE_ANON_KEY : 'sb_publishable_7YoyWjfPmVnHu6HunpKzNg_EGu1d8vF');
+      return window.supabase.createClient(u, k);
     }
 
     function getTodayIST() {
@@ -547,4 +544,4 @@
           ? waiting.slice(0, 4).map(function (w) {
               var est = '~' + cumMins + ' min wait';
               cumMins += w.svcMins;
-              return '<div class="q-card"><div class="q-left"><div class="q-badge">#' + w.tokenNo + '</div><div><div class="q-name">' + (w.customer_name || w.name || 'Guest') + '</div><div class="q-svc">' + w.
+              return '<div class="q-card"><div class="q-left"><div class="q-badge">#' + w.tokenNo + '</div><div><div class="q-name">' + (w.customer_name || w.name || 'Guest') + '</div><div class="q-svc">' + w.svcT
