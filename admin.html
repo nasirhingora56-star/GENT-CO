@@ -184,5 +184,70 @@
 
 <script src="assets/js/config.js"></script>
 <script src="assets/js/admin.js"></script>
+  <script>
+  // --- GENT & CO Automatic 10-Minute Customer Notification System ---
+  window.scheduleCustomerReminder = function(customerName, serviceName, bookingDate, startTime, durationMins = 30) {
+    try {
+      const [y, m, d] = bookingDate.split('-').map(Number);
+      const [hh, mm] = startTime.split(':').map(Number);
+      const apptTime = new Date(y, m - 1, d, hh, mm, 0);
+      const reminderTime = new Date(apptTime.getTime() - 10 * 60000);
+      const delayMs = reminderTime.getTime() - Date.now();
+
+      // 1. Automatic Browser Notification (10 mins prior)
+      if ('Notification' in window) {
+        Notification.requestPermission().then(perm => {
+          if (perm === 'granted' && delayMs > 0 && delayMs < 86400000) {
+            setTimeout(() => {
+              new Notification('GENT & CO • 10 Mins Left', {
+                body: `Hi ${customerName}, your ${serviceName} slot starts in 10 minutes!`,
+                icon: 'https://cdn-icons-png.flaticon.com/512/3163/3163212.png'
+              });
+            }, delayMs);
+          }
+        });
+      }
+
+      // 2. Build Google Calendar Auto-Alarm URL (10-min popup notification)
+      const pad = n => String(n).padStart(2, '0');
+      const fmtCal = dt => `${dt.getFullYear()}${pad(dt.getMonth()+1)}${pad(dt.getDate())}T${pad(dt.getHours())}${pad(dt.getMinutes())}00`;
+      const endTime = new Date(apptTime.getTime() + durationMins * 60000);
+      const calUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('GENT & CO - ' + serviceName)}&dates=${fmtCal(apptTime)}/${fmtCal(endTime)}&details=${encodeURIComponent('Grooming appointment at GENT & CO. Reminder set 10 mins prior.')}`;
+
+      // Show auto-reminder badge on confirmation screen
+      setTimeout(() => {
+        const confirmBox = document.querySelector('#bookingSuccess, .booking-confirmation, #confirmationModal, [id*="confirm"]');
+        if (confirmBox && !document.getElementById('autoRemBadge')) {
+          const box = document.createElement('div');
+          box.id = 'autoRemBadge';
+          box.style.cssText = 'margin-top:14px;padding:12px;background:#F7F3EB;border:1px solid #C5A059;border-radius:10px;text-align:center;';
+          box.innerHTML = `
+            <p style="font-size:12px;color:#2B1B12;font-weight:700;margin-bottom:8px;">🔔 10-Min Auto Reminder Activated</p>
+            <a href="${calUrl}" target="_blank" style="display:inline-block;background:#2B1B12;color:#C5A059;padding:9px 16px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;">📅 Sync Phone Alarm (10m Before)</a>
+          `;
+          confirmBox.appendChild(box);
+        }
+      }, 400);
+    } catch (e) {}
+  };
+
+  // Automatically trigger when customer clicks Confirm Booking
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const txt = (btn.textContent || '').toLowerCase();
+    if (txt.includes('confirm') || txt.includes('book')) {
+      const name = document.querySelector('#customerName, input[name="name"]')?.value || 'Guest';
+      const dateVal = document.querySelector('#bookingDate, input[type="date"]')?.value;
+      const timeEl = document.querySelector('.slot-btn.selected, .time-slot.active, #selectedTime, input[name="time"]:checked');
+      const timeVal = timeEl ? (timeEl.dataset?.time || timeEl.value || timeEl.textContent.trim()) : '';
+      const svcEl = document.querySelector('.service-card.selected, #serviceSelect');
+      const svcName = svcEl ? (svcEl.dataset?.name || svcEl.options?.[svcEl.selectedIndex]?.text || 'Grooming Service') : 'Grooming Service';
+      if (dateVal && timeVal) {
+        window.scheduleCustomerReminder(name, svcName, dateVal, timeVal, 30);
+      }
+    }
+  });
+                               </script>
 </body>
 </html>
