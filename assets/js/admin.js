@@ -20,7 +20,6 @@ function getApptTime(a) { return a.appointment_time || a.start_time || a.time_sl
 function getApptAmt(a) { return Number(a.total_amount ?? a.amount ?? a.price ?? a.service_price ?? 0); }
 function getApptCode(a) { return a.booking_code || a.reference_code || (a.id ? String(a.id).slice(0, 8).toUpperCase() : '-'); }
 
-// --- 10-MINUTE WHATSAPP REMINDER LINK ---
 function buildReminderLink(a) {
   let phone = String(a.customer_phone || a.phone || '').replace(/\D/g, '');
   if (phone.length === 10) phone = '91' + phone;
@@ -185,7 +184,29 @@ function renderBookings() {
 }
 
 ['fDate','fStatus','fSearch'].forEach(id => document.getElementById(id).addEventListener('input', renderBookings));
-window.setStatus = async (id, status) => { await sb.from('appointments').update({ status }).eq('id', id); loadData(); };
+
+window.setStatus = async (id, status) => {
+  await sb.from('appointments').update({ status }).eq('id', id);
+  if (status === 'cancelled') {
+    const appt = allAppts.find(a => a.id === id);
+    const dt = appt ? getApptDate(appt) : '';
+    if (dt) {
+      const { data: wl } = await sb.from('waitlist').select('*').eq('preferred_date', dt).eq('status', 'waiting').order('created_at').limit(1);
+      if (wl && wl.length) {
+        const w = wl[0];
+        let ph = String(w.customer_phone || '').replace(/\D/g, '');
+        if (ph.length === 10) ph = '91' + ph;
+        const msg = encodeURIComponent(`Good news ${w.customer_name}! A slot just opened up at GENT & CO on ${dt} (${fmt12(getApptTime(appt))}). Book now: https://gent-co.vercel.app`);
+        await sb.from('waitlist').update({ status: 'notified' }).eq('id', w.id);
+        if (confirm(`Slot opened on ${dt}! ${w.customer_name} (${w.customer_phone}) is waiting. Send WhatsApp notification now?`)) {
+          window.open(`https://wa.me/${ph}?text=${msg}`, '_blank');
+        }
+      }
+    }
+  }
+  loadData();
+};
+
 document.getElementById('addSvcBtn').onclick = async () => {
   const name = document.getElementById('sName').value.trim(), price = Number(document.getElementById('sPrice').value), duration_minutes = Number(document.getElementById('sDur').value || 30), description = document.getElementById('sDesc').value.trim();
   if (!name) return;
@@ -238,4 +259,4 @@ document.getElementById('dlQrBtn').onclick = () => {
   const { data: { session } } = await sb.auth.getSession();
   if (session) enterDashboard(session.user.email);
 })();
-
+  
