@@ -2,7 +2,22 @@ window.refreshSoloTools = async function () {
   const ovTab = document.getElementById('tab-overview');
   if (!ovTab) return;
 
-  // 1. QUICK WALK-IN CARD
+  // 1. TOP SUMMARY STAT CARD FOR MARKET BAKI
+  const statsGrid = ovTab.querySelector('.stats-grid, .grid-stats') || document.getElementById('todayRev')?.closest('div')?.parentElement;
+  if (statsGrid && !document.getElementById('topBakiStatCard')) {
+    const bStat = document.createElement('div');
+    bStat.id = 'topBakiStatCard';
+    bStat.className = statsGrid.firstElementChild ? statsGrid.firstElementChild.className : 'stat-card card';
+    bStat.style.borderLeft = '4px solid #B00020';
+    bStat.innerHTML = `
+      <div style="font-size:11px;font-weight:700;letter-spacing:1px;color:#991B1B;text-transform:uppercase;">MARKET BAKI (उधार)</div>
+      <div id="topBakiVal" style="font-family:Georgia,serif;font-size:28px;font-weight:700;color:#991B1B;margin-top:4px;">₹0</div>
+      <div id="topBakiCustCount" style="font-size:11px;color:var(--muted);margin-top:2px;">0 customers pending</div>
+    `;
+    statsGrid.appendChild(bStat);
+  }
+
+  // 2. QUICK WALK-IN CARD
   if (!document.getElementById('soloQuickWalkinCard')) {
     const walkCard = document.createElement('div');
     walkCard.id = 'soloQuickWalkinCard';
@@ -25,18 +40,21 @@ window.refreshSoloTools = async function () {
     const todayCard = document.getElementById('todayList')?.closest('.card');
     if (todayCard) ovTab.insertBefore(walkCard, todayCard);
 
-    // 2. PAYMENT BAKI (UDHAAR) LEDGER CARD
+    // 3. SMART CUSTOMER-WISE BAKI LEDGER
     const bakiCard = document.createElement('div');
     bakiCard.id = 'soloBakiLedgerCard';
     bakiCard.className = 'card';
     bakiCard.style.borderTop = '3px solid #B00020';
     bakiCard.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-        <h3 style="margin:0;">📒 Payment Baki / उधार खाता</h3>
+        <div>
+          <h3 style="margin:0;">📒 Smart Udhaar Khata / उधार समरी</h3>
+          <span style="font-size:12px;color:var(--muted);">एक ही कस्टमर का सारा उधार अपने आप जुड़कर दिखेगा</span>
+        </div>
         <div id="totalBakiBadge" style="background:#FEE2E2;color:#991B1B;padding:6px 14px;border-radius:10px;font-size:14px;font-weight:800;">Total Baki: ₹0</div>
       </div>
       <div class="grid-form" style="margin-bottom:14px;background:#FAF7F2;padding:12px;border-radius:10px;border:1px solid #E5DCCB;">
-        <div class="fg"><label>Customer Name</label><input type="text" id="bkName" placeholder="उधार वाले कस्टमर का नाम" /></div>
+        <div class="fg"><label>Customer Name</label><input type="text" id="bkName" placeholder="कस्टमर का नाम" /></div>
         <div class="fg"><label>Mobile (10-digit)</label><input type="tel" id="bkPhone" maxlength="10" placeholder="9876543210" /></div>
         <div class="fg"><label>Service / Note</label><input type="text" id="bkNote" placeholder="Haircut + Beard" /></div>
         <div class="fg"><label>Baki Amount (₹)</label><input type="number" id="bkAmount" placeholder="120" /></div>
@@ -47,13 +65,13 @@ window.refreshSoloTools = async function () {
     `;
     ovTab.appendChild(bakiCard);
 
-    // 3. PRIORITY WAITLIST CARD
+    // 4. PRIORITY WAITLIST CARD
     const waitCard = document.createElement('div');
     waitCard.className = 'card';
     waitCard.innerHTML = `<h3>🔔 Priority Waitlist</h3><div id="waitlistTableWrap"></div>`;
     ovTab.appendChild(waitCard);
 
-    // Walk-in Save Handler
+    // Walk-In Handler (Normal booking, NOT marked as Baki unless clicked)
     document.getElementById('wkSaveBtn').onclick = async () => {
       const btn = document.getElementById('wkSaveBtn');
       const stMsg = document.getElementById('wkStatusMsg');
@@ -82,7 +100,8 @@ window.refreshSoloTools = async function () {
         start_time: timeVal + ':00',
         service_price: priceVal,
         duration_minutes: durVal,
-        status: 'confirmed'
+        status: 'confirmed',
+        payment_status: 'paid'
       };
 
       if ('end_time' in sample) payload.end_time = `${eH}:${eM}:00`;
@@ -95,8 +114,7 @@ window.refreshSoloTools = async function () {
       if ('total_amount' in sample) payload.total_amount = priceVal;
       if ('amount' in sample) payload.amount = priceVal;
       if ('booking_code' in sample) payload.booking_code = code;
-      if ('payment_method' in sample) payload.payment_method = sample.payment_method || 'cash';
-      if ('payment_status' in sample && sample.payment_status) payload.payment_status = sample.payment_status;
+      if ('payment_method' in sample) payload.payment_method = 'cash';
 
       const res = await sb.from('appointments').insert([payload]);
       btn.textContent = '+ ADD & BLOCK SLOT';
@@ -114,7 +132,7 @@ window.refreshSoloTools = async function () {
       loadData();
     };
 
-    // Quick Baki (Udhaar) Save Handler
+    // Smart Baki Handler (Tagged with BK- booking_code so only real Udhaar shows)
     document.getElementById('bkAddBtn').onclick = async () => {
       const btn = document.getElementById('bkAddBtn');
       const stMsg = document.getElementById('bkStatusMsg');
@@ -144,7 +162,8 @@ window.refreshSoloTools = async function () {
         service_price: amt,
         duration_minutes: 15,
         status: 'completed',
-        payment_status: 'unpaid'
+        payment_status: 'unpaid',
+        booking_code: code
       };
 
       if ('end_time' in sample) payload.end_time = '20:15:00';
@@ -154,10 +173,9 @@ window.refreshSoloTools = async function () {
       else payload.phone = phone;
       if ('service_id' in sample && defaultSvc) payload.service_id = defaultSvc.id;
       if ('service_name' in sample) payload.service_name = note;
-      if ('notes' in sample) payload.notes = note;
+      if ('notes' in sample) payload.notes = '[BAKI] ' + note;
       if ('total_amount' in sample) payload.total_amount = amt;
       if ('amount' in sample) payload.amount = amt;
-      if ('booking_code' in sample) payload.booking_code = code;
       if ('payment_method' in sample) payload.payment_method = 'cash';
 
       const res = await sb.from('appointments').insert([payload]);
@@ -179,16 +197,13 @@ window.refreshSoloTools = async function () {
     };
   }
 
-  // Populate Walk-in Services Dropdown
   const wkSel = document.getElementById('wkService');
   if (wkSel && allServices.length && wkSel.options.length !== allServices.length) {
     wkSel.innerHTML = allServices.map(s => `<option value="${s.id}">${s.name} (₹${s.price})</option>`).join('');
   }
 
-  // Render Baki (Unpaid) Table
-  renderBakiTable();
+  renderSmartBakiSummary();
 
-  // Render Waitlist Table
   const wlWrap = document.getElementById('waitlistTableWrap');
   if (wlWrap) {
     const { data: wlData } = await sb.from('waitlist').select('*').eq('status', 'waiting').order('created_at');
@@ -218,60 +233,87 @@ async function getOrCreateCustomer(name, phone) {
   return customerId;
 }
 
-function renderBakiTable() {
+function renderSmartBakiSummary() {
   const bakiWrap = document.getElementById('bakiTableWrap');
   const totalBadge = document.getElementById('totalBakiBadge');
+  const topVal = document.getElementById('topBakiVal');
+  const topCount = document.getElementById('topBakiCustCount');
   if (!bakiWrap) return;
 
-  const unpaidList = (allAppts || []).filter(a => a.payment_status === 'unpaid' && a.status !== 'cancelled');
-  let totalBaki = 0;
+  // Only include real Baki entries (booking_code starts with BK- or notes has [BAKI])
+  const realBakiList = (allAppts || []).filter(a =>
+    a.payment_status === 'unpaid' &&
+    a.status !== 'cancelled' &&
+    (String(a.booking_code || '').startsWith('BK-') || String(a.notes || '').includes('[BAKI]'))
+  );
 
-  if (!unpaidList.length) {
-    if (totalBadge) totalBadge.textContent = 'Total Baki: ₹0';
-    bakiWrap.innerHTML = '<p style="color:var(--muted);font-size:13px;">अभी किसी कस्टमर पर कोई बकाया नहीं है / No pending payments.</p>';
+  // Group by Customer Name + Phone for Smart Summary
+  const grouped = {};
+  let grandTotal = 0;
+
+  realBakiList.forEach(a => {
+    const cName = (a.customer_name || a.name || 'Customer').trim();
+    const cPhone = (a.customer_phone || a.phone || '').trim();
+    const key = (cPhone && cPhone !== '0000000000') ? cPhone : cName.toLowerCase();
+    const amt = Number(a.service_price || a.total_amount || a.amount || 0);
+    const svc = String(a.notes || a.service_name || 'Grooming').replace('[BAKI]', '').trim();
+    const dt = getApptDate(a);
+
+    grandTotal += amt;
+    if (!grouped[key]) {
+      grouped[key] = { name: cName, phone: cPhone, total: 0, items: [], ids: [] };
+    }
+    grouped[key].total += amt;
+    grouped[key].items.push(`${svc} (₹${amt} • ${dt})`);
+    grouped[key].ids.push(a.id);
+  });
+
+  const customers = Object.values(grouped).sort((a, b) => b.total - a.total);
+
+  if (totalBadge) totalBadge.textContent = `Total Baki: ₹${grandTotal}`;
+  if (topVal) topVal.textContent = `₹${grandTotal}`;
+  if (topCount) topCount.textContent = `${customers.length} customer(s) pending`;
+
+  if (!customers.length) {
+    bakiWrap.innerHTML = '<p style="color:var(--muted);font-size:13px;">अभी किसी कस्टमर पर कोई बकाया नहीं है / All accounts clear!</p>';
     return;
   }
 
-  const rows = unpaidList.map(a => {
-    const amt = Number(a.service_price || a.total_amount || a.amount || 0);
-    totalBaki += amt;
-    const cName = a.customer_name || a.name || 'Customer';
-    const cPhone = a.customer_phone || a.phone || '';
-    const dt = getApptDate(a);
-    const svc = a.service_name || a.notes || 'Grooming Service';
-
-    let waPh = String(cPhone).replace(/\D/g, '');
+  const rows = customers.map(c => {
+    let waPh = String(c.phone || '').replace(/\D/g, '');
     if (waPh.length === 10) waPh = '91' + waPh;
+    const summaryLines = c.items.join(', ');
     const waText = encodeURIComponent(
-      `Namaste ${cName} ji, GENT & CO Men's Grooming Studio mein aapka ₹${amt} (${svc} - ${dt}) payment baki hai. Kripya jald clear karein. Dhanyawad!`
+      `Namaste ${c.name} ji, GENT & CO Men's Grooming Studio mein aapka kul ₹${c.total} payment baki hai (${summaryLines}). Kripya jald clear karein. Dhanyawad!`
     );
     const waBtn = waPh.length >= 10
       ? `<a href="https://wa.me/${waPh}?text=${waText}" target="_blank" style="background:#25D366;color:#111;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;margin-right:6px;display:inline-block;">WhatsApp</a>`
       : '';
+    const idsJson = encodeURIComponent(JSON.stringify(c.ids));
 
     return `
       <tr>
-        <td>${dt}</td>
-        <td><strong>${cName}</strong><br><span style="font-size:11px;color:var(--muted);">${cPhone}</span></td>
-        <td>${svc}</td>
-        <td style="color:#991B1B;font-weight:800;">₹${amt}</td>
+        <td>
+          <strong>${c.name}</strong>
+          <div style="font-size:11px;color:var(--muted);">${c.phone && c.phone !== '0000000000' ? c.phone : 'No Mobile'}</div>
+        </td>
+        <td style="font-size:12px;">${c.items.join('<br>')}</td>
+        <td style="color:#991B1B;font-size:16px;font-weight:800;">₹${c.total}</td>
         <td>
           ${waBtn}
-          <button type="button" onclick="markBakiPaid('${a.id}')" style="background:#065F46;color:#FFF;border:none;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">✓ Paid</button>
+          <button type="button" onclick="clearCustomerBaki('${idsJson}', '${c.name}', ${c.total})" style="background:#065F46;color:#FFF;border:none;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">✓ All Paid</button>
         </td>
       </tr>
     `;
   }).join('');
 
-  if (totalBadge) totalBadge.textContent = `Total Baki: ₹${totalBaki}`;
   bakiWrap.innerHTML = `
     <table>
       <thead>
         <tr>
-          <th>Date</th>
           <th>Customer</th>
-          <th>Details</th>
-          <th>Baki (₹)</th>
+          <th>Baki History (${customers.length} Clients)</th>
+          <th>Total Due</th>
           <th>Action</th>
         </tr>
       </thead>
@@ -280,13 +322,11 @@ function renderBakiTable() {
   `;
 }
 
-window.markBakiPaid = async function (apptId) {
-  if (!confirm('क्या इस कस्टमर का पूरा बकाया मिल गया है?')) return;
-  const { error } = await sb.from('appointments').update({ payment_status: 'paid' }).eq('id', apptId);
-  if (error) {
-    alert('Error: ' + error.message);
-    return;
-  }
+window.clearCustomerBaki = async function (idsEncoded, name, total) {
+  if (!confirm(`${name} का पूरा बकाया ₹${total} मिल गया है?`)) return;
+  const ids = JSON.parse(decodeURIComponent(idsEncoded));
+  const { error } = await sb.from('appointments').update({ payment_status: 'paid' }).in('id', ids);
+  if (error) return alert('Error: ' + error.message);
   loadData();
 };
 
@@ -306,4 +346,4 @@ window.alertWaitlistForAppt = async function (apptId) {
     }
   }
 };
-
+      
