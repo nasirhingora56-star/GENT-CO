@@ -251,13 +251,13 @@
       document.getElementById('bkNote').value = '';
       document.getElementById('bkAmount').value = '';
       if (typeof loadData === 'function') loadData();
+      syncSoloData();
     };
   }
 
   async function syncSoloData() {
     if (typeof sb === 'undefined') return;
 
-    // Fetch services directly so dropdown is never empty
     if (!cachedServices.length) {
       var sRes = await sb.from('services').select('*').order('created_at', { ascending: true });
       if (sRes.data && sRes.data.length) cachedServices = sRes.data;
@@ -288,7 +288,7 @@
       var svc = String(a.notes || a.service_name || 'Grooming').replace('[BAKI]', '').trim();
 
       grandTotal += amt;
-      if (!grouped[key]) grouped[key] = { name: cName, phone: cPhone, total: 0, items: [], ids: [] };
+      if (!grouped[key]) grouped[key] = { name: cName, phone: cPhone, total: 0, items: [], ids: [], cid: a.customer_id };
       grouped[key].total += amt;
       grouped[key].items.push(svc + ' (₹' + amt + ')');
       grouped[key].ids.push(a.id);
@@ -310,11 +310,17 @@
             var ph = String(c.phone || '').replace(/\D/g, '');
             if (ph.length === 10) ph = '91' + ph;
             var msg = encodeURIComponent('Namaste ' + c.name + ' ji, GENT & CO mein aapka kul ₹' + c.total + ' payment baki hai (' + c.items.join(', ') + '). Kripya clear karein.');
-            var wa = ph.length >= 10 ? '<a href="https://wa.me/' + ph + '?text=' + msg + '" target="_blank" style="background:#25D366;color:#111;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;margin-right:6px;">WhatsApp</a>' : '';
-            var idsStr = encodeURIComponent(JSON.stringify(c.ids));
-            return '<tr><td><strong>' + c.name + '</strong><br><small>' + c.phone + '</small></td><td>' + c.items.join('<br>') +
-              '</td><td style="color:#991B1B;font-weight:800;">₹' + c.total + '</td><td>' + wa +
-              '<button type="button" onclick="clearSoloBaki(\'' + idsStr + '\')" style="background:#065F46;color:#FFF;border:none;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;">✓ Paid</button></td></tr>';
+            var wa = ph.length >= 10 ? '<a href="https://wa.me/' + ph + '?text=' + msg + '" target="_blank" style="background:#25D366;color:#111;padding:6px 9px;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;margin-right:4px;display:inline-block;">WhatsApp</a>' : '';
+            var payloadStr = encodeURIComponent(JSON.stringify({ ids: c.ids, name: c.name, phone: c.phone, total: c.total, cid: c.cid }));
+            return '<tr>' +
+              '<td><strong>' + c.name + '</strong><br><small>' + c.phone + '</small></td>' +
+              '<td>' + c.items.join('<br>') + '</td>' +
+              '<td style="color:#991B1B;font-weight:800;">₹' + c.total + '</td>' +
+              '<td style="white-space:nowrap;">' + wa +
+                '<button type="button" onclick="partPaySoloBaki(\'' + payloadStr + '\')" style="background:#D97706;color:#FFF;border:none;padding:6px 9px;border-radius:6px;font-size:11px;font-weight:700;margin-right:4px;cursor:pointer;">₹ Part Pay</button>' +
+                '<button type="button" onclick="clearSoloBaki(\'' + payloadStr + '\')" style="background:#065F46;color:#FFF;border:none;padding:6px 9px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">✓ Full Paid</button>' +
+              '</td>' +
+            '</tr>';
           }).join('') + '</tbody></table>';
       }
     }
@@ -334,10 +340,69 @@
     }
   }
 
-  window.clearSoloBaki = async function (idsEnc) {
-    if (!confirm('क्या पूरा बकाया मिल गया है?')) return;
-    var ids = JSON.parse(decodeURIComponent(idsEnc));
-    await sb.from('appointments').update({ payment_status: 'paid' }).in('id', ids);
+  // PARTIAL PAYMENT HANDLER (Aadha Jama)
+  window.partPaySoloBaki = async function (dataEnc) {
+    var d = JSON.parse(decodeURIComponent(dataEnc));
+    var input = prompt(d.name + ' ka kul ₹' + d.total + ' baki hai.\nAbhi kitna paisa (₹) jama kar rahe hain?', '');
+    if (input === null) return;
+    var paidAmt = Number(input);
+    if (!paidAmt || paidAmt <= 0) return alert('Kripya sahi rakam (₹) daalein.');
+    if (paidAmt >= d.total) {
+      return window.clearSoloBaki(dataEnc);
+    }
+
+    var remAmt = d.total - paidAmt;
+    var sid = cachedServices.length ? cachedServices[0].id : null;
+
+    // 1. Mark old unpaid entries as paid/settled
+    await sb.from('appointments').update({ payment_status: 'paid' }).in('id', d.ids);
+
+    // 2. Insert a Paid entry for the amount received today (adds to Today's Revenue!)
+    await sb.from('appointments').insert([{
+      customer_id: d.cid,
+      customer_name: d.name,
+      customer_phone: d.phone || '0000000000',
+      service_id: sid,
+      service_name: 'Udhaar Jama (Part Pay)',
+      notes: 'Paid ₹' + paidAmt + ' out of ₹' + d.total,
+      appointment_date: todayIST(),
+      start_time: '20:00:00',
+      end_time: '20:05:00',
+      service_price: paidAmt,
+      duration_minutes: 5,
+      status: 'completed',
+      payment_status: 'paid',
+      booking_code: 'PT-' + Math.floor(1000 + Math.random() * 9000)
+    }]);
+
+    // 3. Insert new Baki entry for remaining balance
+    await sb.from('appointments').insert([{
+      customer_id: d.cid,
+      customer_name: d.name,
+      customer_phone: d.phone || '0000000000',
+      service_id: sid,
+      service_name: 'Remaining Baki (Paid ₹' + paidAmt + '/' + d.total + ')',
+      notes: '[BAKI] Remaining Baki (Paid ₹' + paidAmt + ' of ₹' + d.total + ')',
+      appointment_date: todayIST(),
+      start_time: '20:05:00',
+      end_time: '20:10:00',
+      service_price: remAmt,
+      duration_minutes: 5,
+      status: 'completed',
+      payment_status: 'unpaid',
+      booking_code: 'BK-' + Math.floor(1000 + Math.random() * 9000)
+    }]);
+
+    alert('✓ ₹' + paidAmt + ' jama ho gaye! Ab ' + d.name + ' ka ₹' + remAmt + ' baki hai.');
+    if (typeof loadData === 'function') loadData();
+    syncSoloData();
+  };
+
+  // FULL PAYMENT HANDLER
+  window.clearSoloBaki = async function (dataEnc) {
+    var d = JSON.parse(decodeURIComponent(dataEnc));
+    if (!confirm('Kya ' + d.name + ' ka poora ₹' + d.total + ' mil gaya hai?')) return;
+    await sb.from('appointments').update({ payment_status: 'paid' }).in('id', d.ids);
     if (typeof loadData === 'function') loadData();
     syncSoloData();
   };
@@ -345,4 +410,4 @@
   window.refreshSoloTools = initSoloUI;
   setInterval(initSoloUI, 2000);
 })();
-  
+        
