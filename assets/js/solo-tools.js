@@ -42,13 +42,20 @@ window.refreshSoloTools = async function () {
       btn.textContent = 'SAVING...';
       stMsg.textContent = '';
 
-      // Auto-detect exact column names from existing appointment row
       const sample = (allAppts && allAppts.length) ? allAppts[0] : {};
       const payload = {
         appointment_date: todayIST(),
-        appointment_time: timeVal + ':00',
+        start_time: timeVal + ':00',
         status: 'confirmed'
       };
+
+      if ('end_time' in sample) {
+        const [hh, mm] = timeVal.split(':').map(Number);
+        const endMins = hh * 60 + mm + Number(svc?.duration_minutes || 30);
+        const eH = String(Math.floor(endMins / 60) % 24).padStart(2, '0');
+        const eM = String(endMins % 60).padStart(2, '0');
+        payload.end_time = `${eH}:${eM}:00`;
+      }
 
       if ('customer_name' in sample || !('name' in sample)) payload.customer_name = name;
       else payload.name = name;
@@ -113,3 +120,4 @@ window.alertWaitlistForAppt = async function (apptId) {
     }
   }
 };
+
