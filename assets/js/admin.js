@@ -14,10 +14,6 @@ function fmt12(t) {
   return `${h}:${mS} ${ap}`;
 }
 function todayIST() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); }
-function nowTimeHHMM() {
-  return new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
-}
-
 function getApptDate(a) { return a.appointment_date || a.booking_date || a.date || (a.created_at || '').slice(0, 10); }
 function getApptTime(a) { return a.appointment_time || a.start_time || a.time_slot || a.slot_time || ''; }
 function getApptAmt(a) { return Number(a.total_amount ?? a.amount ?? a.price ?? a.service_price ?? 0); }
@@ -28,147 +24,35 @@ function buildReminderLink(a) {
   if (phone.length === 10) phone = '91' + phone;
   const name = a.customer_name || a.name || 'Guest';
   const svc = svcMap[a.service_id] || a.service_name || a.service || 'Grooming Session';
-  const timeStr = fmt12(getApptTime(a));
-  const msg = `Hello ${name}, gentle reminder from *GENT & CO*! Your *${svc}* appointment is in 10 minutes at *${timeStr}*. Your chair is getting ready!`;
+  const msg = `Hello ${name}, gentle reminder from *GENT & CO*! Your *${svc}* appointment is in 10 minutes at *${fmt12(getApptTime(a))}*. Your chair is getting ready!`;
   return `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
-}
-
-function playBeep() {
-  try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(880, ctx.currentTime);
-    osc.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.35);
-  } catch (e) {}
 }
 
 function checkTenMinReminders() {
   if (!allAppts.length) return;
   const nowIST = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
   const today = todayIST();
-
   allAppts.forEach(a => {
-    if (getApptDate(a) !== today) return;
-    if (a.status === 'cancelled' || a.status === 'completed') return;
-    if (notifiedIds.has(a.id)) return;
-
+    if (getApptDate(a) !== today || a.status === 'cancelled' || a.status === 'completed' || notifiedIds.has(a.id)) return;
     const rawTime = getApptTime(a);
     if (!rawTime) return;
-    const parts = rawTime.split(':');
-    const h = parseInt(parts[0], 10);
-    const m = parseInt(parts[1], 10);
+    const [h, m] = rawTime.split(':').map(Number);
     if (isNaN(h) || isNaN(m)) return;
-
     const apptDateObj = new Date(nowIST);
     apptDateObj.setHours(h, m, 0, 0);
     const diffMins = (apptDateObj - nowIST) / 60000;
-
     if (diffMins > 0 && diffMins <= 10) {
       notifiedIds.add(a.id);
-      playBeep();
-      showReminderBanner(a, Math.ceil(diffMins));
+      let banner = document.getElementById('reminderAlertBanner');
+      if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'reminderAlertBanner';
+        banner.style.cssText = 'position:fixed;bottom:18px;left:18px;right:18px;max-width:480px;margin:0 auto;background:#2B1B12;color:#FFF;border:2px solid #C5A059;border-radius:14px;padding:16px;z-index:9999;';
+        document.body.appendChild(banner);
+      }
+      banner.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;"><div><strong style="color:#C5A059;">⏰ ${Math.ceil(diffMins)} MIN REMINDER</strong><br>${a.customer_name || 'Client'} • ${fmt12(rawTime)}</div><a href="${buildReminderLink(a)}" target="_blank" style="background:#25D366;color:#111;padding:9px 12px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;">Send WhatsApp</a></div>`;
     }
   });
-}
-
-function showReminderBanner(a, minsLeft) {
-  let banner = document.getElementById('reminderAlertBanner');
-  if (!banner) {
-    banner = document.createElement('div');
-    banner.id = 'reminderAlertBanner';
-    banner.style.cssText = 'position:fixed;bottom:18px;left:18px;right:18px;max-width:480px;margin:0 auto;background:#2B1B12;color:#FFF;border:2px solid #C5A059;border-radius:14px;padding:16px 18px;z-index:9999;box-shadow:0 12px 30px rgba(0,0,0,0.4);';
-    document.body.appendChild(banner);
-  }
-  const name = a.customer_name || a.name || 'Customer';
-  const svc = svcMap[a.service_id] || a.service_name || 'Appointment';
-  const waUrl = buildReminderLink(a);
-  banner.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-      <div>
-        <div style="font-size:11px;letter-spacing:1.5px;color:#C5A059;font-weight:700;">⏰ ${minsLeft} MIN REMINDER</div>
-        <div style="font-size:15px;font-weight:700;margin-top:2px;">${name} • ${fmt12(getApptTime(a))}</div>
-        <div style="font-size:12px;color:#E5DDD0;">${svc}</div>
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <a href="${waUrl}" target="_blank" style="background:#25D366;color:#111;padding:10px 14px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap;">Send WhatsApp</a>
-        <button type="button" onclick="this.closest('#reminderAlertBanner').remove()" style="background:transparent;border:1px solid #888;color:#FFF;padding:8px 10px;border-radius:8px;cursor:pointer;">✕</button>
-      </div>
-    </div>
-  `;
-}
-
-// --- Quick Walk-In & Waitlist Card on Overview ---
-function injectSoloTools() {
-  const ovTab = document.getElementById('tab-overview');
-  if (!ovTab || document.getElementById('soloQuickWalkinCard')) return;
-
-  const walkCard = document.createElement('div');
-  walkCard.id = 'soloQuickWalkinCard';
-  walkCard.className = 'card';
-  walkCard.style.borderTop = '3px solid #C5A059';
-  walkCard.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-      <h3 style="margin:0;">⚡ Quick Walk-In Entry</h3>
-      <span style="font-size:11px;color:#065F46;background:#D1FAE5;padding:4px 10px;border-radius:20px;font-weight:700;">● AUTO-SYNC ON (15s)</span>
-    </div>
-    <div class="grid-form">
-      <div class="fg"><label>Client Name</label><input type="text" id="wkName" placeholder="Walk-in Guest" /></div>
-      <div class="fg"><label>Mobile (Optional)</label><input type="tel" id="wkPhone" maxlength="10" placeholder="9876543210" /></div>
-      <div class="fg"><label>Service</label><select id="wkService"></select></div>
-      <div class="fg"><label>Time</label><input type="time" id="wkTime" value="${nowTimeHHMM()}" /></div>
-      <button type="button" id="wkSaveBtn" class="btn">+ ADD & BLOCK SLOT</button>
-    </div>
-  `;
-
-  const todayCard = document.getElementById('todayList')?.closest('.card');
-  if (todayCard) ovTab.insertBefore(walkCard, todayCard);
-  else ovTab.appendChild(walkCard);
-
-  const waitCard = document.createElement('div');
-  waitCard.className = 'card';
-  waitCard.innerHTML = `<h3>🔔 Priority Waitlist (Waiting for Cancellations)</h3><div id="waitlistTableWrap"></div>`;
-  ovTab.appendChild(waitCard);
-
-  document.getElementById('wkSaveBtn').onclick = async () => {
-    const name = document.getElementById('wkName').value.trim() || 'Walk-in Guest';
-    const phone = document.getElementById('wkPhone').value.trim() || '0000000000';
-    const svcId = document.getElementById('wkService').value;
-    const svc = allServices.find(s => String(s.id) === String(svcId));
-    const timeVal = document.getElementById('wkTime').value || nowTimeHHMM();
-    const code = 'WK-' + Math.floor(1000 + Math.random() * 9000);
-
-    const payload = {
-      booking_code: code,
-      customer_name: name,
-      customer_phone: phone,
-      service_id: svc ? svc.id : null,
-      appointment_date: todayIST(),
-      appointment_time: timeVal + ':00',
-      total_amount: svc ? Number(svc.price) : 0,
-      status: 'confirmed'
-    };
-
-    const { error } = await sb.from('appointments').insert([payload]);
-    if (error) {
-      // Fallback if schema uses booking_date / start_time
-      await sb.from('appointments').insert([{
-        booking_code: code,
-        customer_name: name,
-        customer_phone: phone,
-        service_id: svc ? svc.id : null,
-        booking_date: todayIST(),
-        start_time: timeVal + ':00',
-        total_amount: svc ? Number(svc.price) : 0,
-        status: 'confirmed'
-      }]);
-    }
-    document.getElementById('wkName').value = '';
-    document.getElementById('wkPhone').value = '';
-    loadData();
-  };
 }
 
 document.getElementById('signBtn').onclick = async () => {
@@ -184,12 +68,9 @@ function enterDashboard(email) {
   document.getElementById('ownerLabel').textContent = `Signed in as GENT & CO Owner (${email})`;
   document.getElementById('loginSec').style.display = 'none';
   document.getElementById('dashWrap').style.display = 'block';
-  injectSoloTools();
   makeQR();
   loadData();
-  setInterval(() => {
-    if (document.getElementById('dashWrap').style.display !== 'none') loadData();
-  }, 15000);
+  setInterval(() => { if (document.getElementById('dashWrap').style.display !== 'none') loadData(); }, 15000);
 }
 
 document.getElementById('outBtn').onclick = async () => {
@@ -213,12 +94,6 @@ async function loadData() {
   const { data: svcs } = await sb.from('services').select('*').order('created_at', { ascending: true });
   allServices = svcs || [];
   svcMap = {}; allServices.forEach(s => { svcMap[s.id] = s.name; });
-
-  const wkSel = document.getElementById('wkService');
-  if (wkSel && allServices.length && wkSel.options.length !== allServices.length) {
-    wkSel.innerHTML = allServices.map(s => `<option value="${s.id}">${s.name} (₹${s.price})</option>`).join('');
-  }
-
   document.getElementById('servicesList').innerHTML = allServices.length ? `<table><thead><tr><th>Service</th><th>Price</th><th>Duration</th><th>Action</th></tr></thead><tbody>${allServices.map(s => `<tr><td><strong>${s.name}</strong><br><small>${s.description||''}</small></td><td>${fmtINR(s.price)}</td><td>${s.duration_minutes} mins</td><td><button class="btn-danger" onclick="delSvc('${s.id}')">Delete</button></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No services added.</p>';
 
   const { data: appts, error: apptErr } = await sb.from('appointments').select('*').order('created_at', { ascending: false });
@@ -235,22 +110,11 @@ async function loadData() {
   document.getElementById('kDone').textContent = allAppts.filter(a => a.status === 'completed').length;
   document.getElementById('kCanc').textContent = allAppts.filter(a => a.status === 'cancelled').length;
 
-  const scheduleRows = tAppts.length ? tAppts : allAppts.slice(0, 10);
-  document.getElementById('todayList').innerHTML = scheduleRows.length ? `<table><thead><tr><th>Date & Time</th><th>Client</th><th>Service</th><th>Amount</th><th>Quick Action</th></tr></thead><tbody>${scheduleRows.map(a => `<tr><td>${getApptDate(a)}<br><small>${fmt12(getApptTime(a))}</small></td><td><strong>${a.customer_name || a.name || '-'}</strong><br><small>${a.customer_phone || a.phone || ''}</small></td><td>${svcMap[a.service_id] || a.service_name || a.service || 'Service'}</td><td>${fmtINR(getApptAmt(a))}</td><td style="display:flex;gap:6px;flex-wrap:wrap;">${a.status !== 'completed' ? `<button type="button" onclick="setStatus('${a.id}','completed')" style="background:#065F46;color:#FFF;border:none;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">✓ Done & Paid</button>` : '<span class="badge badge-completed">Paid</span>'} <a href="${buildReminderLink(a)}" target="_blank" style="background:#25D366;color:#111;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;">WhatsApp 10m</a></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No appointments found yet.</p>';
+  const rows = tAppts.length ? tAppts : allAppts.slice(0, 10);
+  document.getElementById('todayList').innerHTML = rows.length ? `<table><thead><tr><th>Date & Time</th><th>Client</th><th>Service</th><th>Amount</th><th>Quick Action</th></tr></thead><tbody>${rows.map(a => `<tr><td>${getApptDate(a)}<br><small>${fmt12(getApptTime(a))}</small></td><td><strong>${a.customer_name || a.name || '-'}</strong><br><small>${a.customer_phone || a.phone || ''}</small></td><td>${svcMap[a.service_id] || a.service_name || a.service || 'Service'}</td><td>${fmtINR(getApptAmt(a))}</td><td>${a.status !== 'completed' ? `<button type="button" onclick="setStatus('${a.id}','completed')" style="background:#065F46;color:#FFF;border:none;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">✓ Done</button> ` : ''}<a href="${buildReminderLink(a)}" target="_blank" style="background:#25D366;color:#111;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;">WhatsApp 10m</a></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No appointments yet.</p>';
   renderBookings();
   checkTenMinReminders();
-
-  // Load Waitlist
-  const wlWrap = document.getElementById('waitlistTableWrap');
-  if (wlWrap) {
-    const { data: wlData } = await sb.from('waitlist').select('*').eq('status', 'waiting').order('created_at', { ascending: true });
-    wlWrap.innerHTML = (wlData && wlData.length) ? `<table><thead><tr><th>Date</th><th>Name</th><th>Phone</th><th>Action</th></tr></thead><tbody>${wlData.map(w => {
-      let ph = String(w.customer_phone || '').replace(/\D/g, '');
-      if (ph.length === 10) ph = '91' + ph;
-      const msg = encodeURIComponent(`Good news ${w.customer_name}! A slot just opened up at GENT & CO on ${w.preferred_date}. Book now: https://gent-co.vercel.app`);
-      return `<tr><td>${w.preferred_date}</td><td><strong>${w.customer_name}</strong></td><td>${w.customer_phone}</td><td><a href="https://wa.me/${ph}?text=${msg}" target="_blank" onclick="markWlDone('${w.id}')" style="background:#25D366;color:#111;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;">Send Slot Alert</a></td></tr>`;
-    }).join('')}</tbody></table>` : '<p style="color:var(--muted);">No customers currently waiting.</p>';
-  }
+  if (window.refreshSoloTools) window.refreshSoloTools();
 
   const done = allAppts.filter(a => a.status === 'completed');
   document.getElementById('paymentsList').innerHTML = done.length ? `<table><thead><tr><th>Code</th><th>Date</th><th>Customer</th><th>Amount</th></tr></thead><tbody>${done.map(p => `<tr><td>${getApptCode(p)}</td><td>${getApptDate(p)}</td><td>${p.customer_name || p.name || '-'}</td><td><strong>${fmtINR(getApptAmt(p))}</strong></td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted);">No completed payments yet.</p>';
@@ -272,8 +136,6 @@ async function loadData() {
   }
 }
 
-window.markWlDone = async (id) => { await sb.from('waitlist').update({ status: 'notified' }).eq('id', id); setTimeout(loadData, 500); };
-
 function renderBookings() {
   const d = document.getElementById('fDate').value, st = document.getElementById('fStatus').value, q = document.getElementById('fSearch').value.trim().toLowerCase();
   const list = allAppts.filter(a => (!d || getApptDate(a) === d) && (st === 'all' || (a.status || 'confirmed') === st) && (!q || `${getApptCode(a)} ${a.customer_name||a.name||''} ${a.customer_phone||a.phone||''}`.toLowerCase().includes(q)));
@@ -281,31 +143,59 @@ function renderBookings() {
 }
 
 ['fDate','fStatus','fSearch'].forEach(id => document.getElementById(id).addEventListener('input', renderBookings));
-
 window.setStatus = async (id, status) => {
   await sb.from('appointments').update({ status }).eq('id', id);
-  if (status === 'cancelled') {
-    const appt = allAppts.find(a => a.id === id);
-    const dt = appt ? getApptDate(appt) : '';
-    if (dt) {
-      const { data: wl } = await sb.from('waitlist').select('*').eq('preferred_date', dt).eq('status', 'waiting').order('created_at').limit(1);
-      if (wl && wl.length) {
-        const w = wl[0];
-        let ph = String(w.customer_phone || '').replace(/\D/g, '');
-        if (ph.length === 10) ph = '91' + ph;
-        const msg = encodeURIComponent(`Good news ${w.customer_name}! A slot just opened up at GENT & CO on ${dt} (${fmt12(getApptTime(appt))}). Book now: https://gent-co.vercel.app`);
-        await sb.from('waitlist').update({ status: 'notified' }).eq('id', w.id);
-        if (confirm(`Slot opened on ${dt}! ${w.customer_name} (${w.customer_phone}) is waiting. Send WhatsApp notification now?`)) {
-          window.open(`https://wa.me/${ph}?text=${msg}`, '_blank');
-        }
-      }
-    }
-  }
+  if (status === 'cancelled' && window.alertWaitlistForAppt) await window.alertWaitlistForAppt(id);
   loadData();
 };
-
 document.getElementById('addSvcBtn').onclick = async () => {
   const name = document.getElementById('sName').value.trim(), price = Number(document.getElementById('sPrice').value), duration_minutes = Number(document.getElementById('sDur').value || 30), description = document.getElementById('sDesc').value.trim();
   if (!name) return;
   await sb.from('services').insert([{ name, price, duration_minutes, description, is_active: true }]);
-  document.getElementById('sName').value = ''; document.g
+  document.getElementById('sName').value = ''; document.getElementById('sPrice').value = ''; document.getElementById('sDesc').value = ''; loadData();
+};
+window.delSvc = async (id) => { await sb.from('services').delete().eq('id', id); loadData(); };
+document.getElementById('addBlockBtn').onclick = async () => {
+  const block_date = document.getElementById('bDate').value, is_full_day = document.getElementById('bType').value === 'full';
+  if (!block_date) return;
+  await sb.from('blocked_slots').insert([{ block_date, is_full_day, start_time: is_full_day ? '00:00:00' : document.getElementById('bStart').value + ':00', end_time: is_full_day ? '23:59:00' : document.getElementById('bEnd').value + ':00', reason: document.getElementById('bReason').value.trim() || 'Blocked' }]);
+  loadData();
+};
+window.delBlock = async (id) => { await sb.from('blocked_slots').delete().eq('id', id); loadData(); };
+document.getElementById('saveSetBtn').onclick = async () => {
+  if (!settingId) return;
+  await sb.from('salon_settings').update({ opening_time: document.getElementById('setOpen').value + ':00', closing_time: document.getElementById('setClose').value + ':00', weekly_holiday: parseInt(document.getElementById('setHol').value, 10), whatsapp_number: document.getElementById('setWa').value.trim().replace(/\D/g, ''), salon_address: document.getElementById('setAddr').value.trim() }).eq('id', settingId);
+  alert('Studio Settings Saved!');
+};
+document.getElementById('csvBtn').onclick = () => {
+  const rows = [['Code','Date','Time','Customer','Phone','Amount','Status'], ...allAppts.map(a => [getApptCode(a),getApptDate(a),getApptTime(a),a.customer_name||a.name,a.customer_phone||a.phone,getApptAmt(a),a.status])];
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(v => `"${v||''}"`).join(',')).join('\n')], { type: 'text/csv' })); a.download = `GENT-CO-${todayIST()}.csv`; a.click();
+};
+function makeQR() {
+  const box = document.getElementById('qrBox'), url = window.location.origin + '/';
+  box.innerHTML = '';
+  if (typeof QRCode !== 'undefined') new QRCode(box, { text: url, width: 200, height: 200, colorDark: '#2B1B12', colorLight: '#FFFFFF' });
+  document.getElementById('qrUrl').textContent = url;
+}
+document.getElementById('dlQrBtn').onclick = () => {
+  const c = document.querySelector('#qrBox canvas');
+  if (!c) return;
+  const p = document.createElement('canvas'); p.width = 600; p.height = 800;
+  const ctx = p.getContext('2d');
+  ctx.fillStyle = '#F7F3EB'; ctx.fillRect(0, 0, 600, 800);
+  ctx.strokeStyle = '#C5A059'; ctx.lineWidth = 8; ctx.strokeRect(24, 24, 552, 752);
+  ctx.fillStyle = '#2B1B12'; ctx.font = 'bold 38px Georgia,serif'; ctx.textAlign = 'center'; ctx.fillText('GENT & CO', 300, 110);
+  ctx.fillStyle = '#8C6D3F'; ctx.font = '16px sans-serif'; ctx.fillText("MEN'S GROOMING STUDIO", 300, 142);
+  ctx.fillStyle = '#2B1B12'; ctx.font = 'bold 24px Georgia,serif'; ctx.fillText('Scan to Book Your Chair', 300, 200);
+  ctx.fillStyle = '#FFF'; ctx.fillRect(150, 235, 300, 300); ctx.strokeStyle = '#2B1B12'; ctx.lineWidth = 3; ctx.strokeRect(150, 235, 300, 300);
+  ctx.drawImage(c, 175, 260, 250, 250);
+  ctx.fillStyle = '#2B1B12'; ctx.font = '18px sans-serif'; ctx.fillText('1. Scan QR • 2. Pick Service & Slot', 300, 605); ctx.fillText('3. Instant WhatsApp Confirmation', 300, 638);
+  ctx.fillStyle = '#8C6D3F'; ctx.font = 'bold 16px sans-serif'; ctx.fillText('Pay via UPI or Cash at Studio', 300, 695);
+  const a = document.createElement('a'); a.download = 'GENT-CO-QR-Poster.png'; a.href = p.toDataURL('image/png'); a.click();
+};
+
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) enterDashboard(session.user.email);
+})();
+    
