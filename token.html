@@ -6,6 +6,7 @@
   <title>GENT & CO • Live Studio Display & Promo Board</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="assets/js/config.js"></script>
   <style>
     :root {
       --bg: #120B07;
@@ -398,7 +399,6 @@
     </div>
   </div>
 
-  <!-- SCRIPT 1: CLOCK & AD SLIDER (Always Runs First) -->
   <script>
     function runClock() {
       var now = new Date();
@@ -441,10 +441,15 @@
     }
   </script>
 
-  <!-- SCRIPT 2: LIVE SUPABASE QUEUE & SERVICES -->
   <script>
-    var client = window.supabase.createClient('https://aeqjkkserdrygbhmdpyf.supabase.co', 'sb_publishable_7YoyWjfPmVnHu6HunpKzNg_EGu1d8vF');
-    var prevServingId = null;
+    function getClient() {
+      if (window.supabaseClient) return window.supabaseClient;
+      if (typeof sb !== 'undefined') return sb;
+      return window.supabase.createClient(
+        window.SUPABASE_URL || 'https://aeqjkkserdrygbhmdpyf.supabase.co',
+        window.SUPABASE_ANON_KEY || window.SUPABASE_KEY || 'sb_publishable_7YoyWjfPmVnHu6HunpKzNg_EGu1d8vF'
+      );
+    }
 
     function getTodayIST() {
       var d = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
@@ -476,6 +481,7 @@
 
     async function refreshLiveDisplay() {
       try {
+        var client = getClient();
         var svcRes = await client.from('services').select('*').order('created_at', { ascending: true });
         var svcs = svcRes.data || [];
         var svcMap = {};
@@ -528,8 +534,6 @@
         }
 
         var current = activeQueue[0];
-        prevServingId = current.id;
-
         document.getElementById('chairBadge').textContent = '● अभी कुर्सी पर / NOW SERVING';
         document.getElementById('nowToken').textContent = '#' + current.tokenNo;
         document.getElementById('nowName').textContent = current.customer_name || current.name || 'Guest';
@@ -543,4 +547,4 @@
           ? waiting.slice(0, 4).map(function (w) {
               var est = '~' + cumMins + ' min wait';
               cumMins += w.svcMins;
-              return '<div class="q-card"><div class="q-left"><div class="q-badge">#' + w.tokenNo + '</div><div><div class="q-name">' + (w.customer_name || w.name || 'Guest') + '</div><div class="q-svc">' + w.svcTitle + '</div></div></div><div class="q-right"><div class="q-time">' + to12Hr(w.start_time || w.appointment_time || '') + '</div><div cl
+              return '<div class="q-card"><div class="q-left"><div class="q-badge">#' + w.tokenNo + '</div><div><div class="q-name">' + (w.customer_name || w.name || 'Guest') + '</div><div class="q-svc">' + w.
