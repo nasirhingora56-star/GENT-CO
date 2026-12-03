@@ -1,19 +1,30 @@
 (function () {
   var svcs = [], selIds = [], selTime = '', lock = false;
 
-  function creds() {
+  async function creds() {
+    if (window._gCreds) return window._gCreds;
     var u = window.SUPABASE_URL || (typeof supabaseUrl !== 'undefined' ? supabaseUrl : '') || localStorage.getItem('gent_sb_url') || '';
     var k = window.SUPABASE_ANON_KEY || (typeof supabaseKey !== 'undefined' ? supabaseKey : '') || localStorage.getItem('gent_sb_key') || '';
+    if (!u || !k) {
+      try {
+        var r = await fetch('assets/js/config.js');
+        var t = await r.text();
+        var um = t.match(/https:\/\/[a-z0-9]+\.supabase\.co/i);
+        var km = t.match(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/);
+        if (um && km) { u = um[0]; k = km[0]; }
+      } catch (e) {}
+    }
     if (u && k) {
       localStorage.setItem('gent_sb_url', u);
       localStorage.setItem('gent_sb_key', k);
-      return { u: u, k: k };
+      window._gCreds = { u: u, k: k };
+      return window._gCreds;
     }
     return null;
   }
 
   async function api(path, method, body) {
-    var c = creds();
+    var c = await creds();
     if (!c) return [];
     var opt = {
       method: method || 'GET',
@@ -56,15 +67,20 @@
     return svcs;
   }
 
+  function lockScroll() { document.body.style.overflow = 'hidden'; }
+  function unlockScroll() { document.body.style.overflow = ''; }
+
   document.addEventListener('click', function (e) {
     var el = e.target.closest('a, button');
     if (!el) return;
     var tx = (el.textContent || '').trim().toUpperCase();
     if (tx === 'RESERVE YOUR CHAIR') {
       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      window.scrollTo(0, 0);
       selIds = []; selTime = ''; openBook(false);
     } else if (tx === 'EXPLORE MENU') {
       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      window.scrollTo(0, 0);
       selIds = []; selTime = ''; openMenu();
     }
   }, true);
@@ -88,6 +104,7 @@
 
   function modal(html) {
     var o = document.getElementById('gMod'); if (o) o.remove();
+    lockScroll();
     var m = document.createElement('div'); m.id = 'gMod';
     m.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(12,8,5,0.88);display:flex;align-items:center;justify-content:center;padding:12px;';
     m.innerHTML = html;
@@ -96,7 +113,7 @@
   }
 
   window.closeMod = function () {
-    selIds = []; selTime = '';
+    selIds = []; selTime = ''; unlockScroll();
     var m = document.getElementById('gMod'); if (m) m.remove();
   };
 
@@ -231,6 +248,7 @@
     var ph = document.getElementById('myPh').value.replace(/\D/g, ''), box = document.getElementById('myRes');
     if (ph.length !== 10) { box.innerHTML = '<small style="color:#FCA5A5;">10-digit number daalein</small>'; return; }
     localStorage.setItem('gent_cust_phone', ph);
+    box.innerHTML = '<small style="color:#E8CFA0;">Loading...</small>';
     var r = await api('appointments?select=*&customer_phone=eq.' + ph + '&order=created_at.desc');
     var act = (Array.isArray(r) ? r : []).filter(function (a) { return a.status !== 'cancelled' && a.status !== 'completed'; });
     box.innerHTML = act.length ? act.map(function (a) {
@@ -246,4 +264,4 @@
 
   setInterval(function () { addHeroBtn(); scrollVipPass(); }, 800);
 })();
-          
+  
