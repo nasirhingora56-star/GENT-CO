@@ -469,7 +469,35 @@
         if (ins.error) ins = await c.from('customers').insert([{ name: nm, phone: ph }]).select('id').single();
         if (ins.data) cid = ins.data.id;
       }
+            var ch = sel.map(function (id) { return svcs.find(function (x) { return String(x.id) === id; }); }).filter(Boolean);
+      var names = ch.map(function (x) { return x.name; }).join(' + ');
+      var price = ch.reduce(function (a, b) { return a + Number(b.price || 0); }, 0);
+      var dur = ch.reduce(function (a, b) { return a + Number(b.duration_minutes || 30); }, 0);
+      var mode = document.getElementById('wPayMode').value;
+      var paidAmt = mode === 'paid' ? price : (mode === 'partial' ? Number(document.getElementById('wPaidAmt').value || 0) : 0);
 
-      var ch = sel.map(function (id) { return svcs.find(function (x) { return String(x.id) === id; }); }).filte
-  </body>
+      var dt = OakUtils.getISTTodayString();
+      var code = 'WK-' + Math.floor(1000 + Math.random() * 9000);
+      var end24 = OakUtils.minutesToTime(OakUtils.timeToMinutes(selTime) + dur);
+      var res = await c.from('appointments').insert([{
+        customer_id: cid, customer_name: nm, customer_phone: ph, service_id: ch[0].id,
+        service_name: names, appointment_date: dt, start_time: selTime + ':00', end_time: end24,
+        service_price: price, paid_amount: paidAmt, duration_minutes: dur,
+        status: 'confirmed', payment_status: mode, booking_code: code
+      }]);
+      if (res.error) { err.textContent = res.error.message; return; }
+      m.remove();
+      window.location.reload();
+    };
+
+    renderChips(); renderSlots();
+  }
+
+  injectBar();
+  setInterval(refreshTopStatus, 5000);
+  setTimeout(refreshTopStatus, 600);
+})();
+</script>
+</body>
 </html>
+
