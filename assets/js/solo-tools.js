@@ -408,7 +408,41 @@
   };
 
   window.refreshSoloTools = initSoloUI;
-  setInterval(initSoloUI, 2000);
+  setInterval(initSoloUI, 2000);  // POPULATE ONLY FREE SLOTS IN QUICK WALK-IN TIME DROPDOWN
+  setInterval(async function () {
+    var inp = document.getElementById('wkTime');
+    if (!inp || typeof sb === 'undefined') return;
+    if (inp.tagName === 'INPUT') {
+      var sel = document.createElement('select');
+      sel.id = 'wkTime';
+      inp.parentNode.replaceChild(sel, inp);
+      inp = sel;
+    }
+    var r = await sb.from('appointments').select('start_time,end_time,status').eq('appointment_date', todayIST());
+    var busy = (r.data || []).filter(function (a) { return a.status !== 'cancelled'; }).map(function (a) {
+      var sp = String(a.start_time || '0:0').split(':'), ep = String(a.end_time || '0:0').split(':');
+      return { s: (+sp[0]) * 60 + (+sp[1]), e: (+ep[0]) * 60 + (+ep[1]) };
+    });
+    var now = new Date();
+    var nowM = now.getHours() * 60 + now.getMinutes();
+    var opts = [];
+    for (var m = 420; m <= 1185; m += 15) {
+      if (m < nowM - 5) continue;
+      var bad = busy.some(function (b) { return m >= b.s && m < b.e; });
+      if (bad) continue;
+      var hh = String(Math.floor(m / 60)).padStart(2, '0'), mm = String(m % 60).padStart(2, '0');
+      var h12 = (Math.floor(m / 60) % 12 || 12) + ':' + mm + (m >= 720 ? ' PM' : ' AM');
+      opts.push('<option value="' + hh + ':' + mm + '">' + h12 + ' (Free)</option>');
+    }
+    var html = opts.join('') || '<option value="">No free slots today</option>';
+    if (inp.dataset.lastHtml !== html) {
+      var cur = inp.value;
+      inp.innerHTML = html;
+      inp.dataset.lastHtml = html;
+      if (cur) inp.value = cur;
+    }
+  }, 2500);
+  
 })();  // LIVE WHATSAPP REMINDER BANNER ON ADMIN DASHBOARD
   var lastSeenApptId = localStorage.getItem('gent_last_seen_appt') || '';
   setInterval(async function () {
