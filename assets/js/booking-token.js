@@ -64,7 +64,7 @@
       resBtn.onclick = function (e) {
         e.preventDefault(); e.stopPropagation();
         selIds = []; selTime = '';
-        openBookModal();
+        openBookModal(false);
       };
     }
     if (exBtn && !exBtn.dataset.w) {
@@ -114,10 +114,10 @@
       '<div style="width:100%;max-width:480px;background:#1F130C;border:1.5px solid #C5A059;border-radius:16px;padding:18px;color:#F7F3EB;max-height:86vh;display:flex;flex-direction:column;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #4A3728;padding-bottom:10px;margin-bottom:10px;">' +
           '<strong style="font-family:Georgia,serif;font-size:20px;color:#C5A059;">Curated Menu</strong>' +
-          '<button onclick="closeGentModalClean()" style="background:#2B1B12;color:#C5A059;border:1px solid #5C4535;padding:4px 10px;border-radius:6px;">✕</button>' +
+          '<button type="button" onclick="closeGentModalClean()" style="background:#2B1B12;color:#C5A059;border:1px solid #5C4535;padding:4px 10px;border-radius:6px;cursor:pointer;">✕</button>' +
         '</div>' +
         '<div id="mMenuItems" style="overflow-y:auto;flex:1;"></div>' +
-        '<button id="mGoBook" style="margin-top:12px;background:linear-gradient(135deg,#E8CFA0,#C5A059);color:#1A110B;border:none;padding:12px;border-radius:10px;font-weight:800;cursor:pointer;">BOOK SELECTED SERVICES →</button>' +
+        '<button type="button" id="mGoBook" style="margin-top:12px;background:linear-gradient(135deg,#E8CFA0,#C5A059);color:#1A110B;border:none;padding:12px;border-radius:10px;font-weight:800;cursor:pointer;">BOOK SELECTED SERVICES →</button>' +
       '</div>'
     );
     function draw() {
@@ -146,7 +146,7 @@
       '<div style="width:100%;max-width:500px;background:#FAF7F2;border:2px solid #C5A059;border-radius:16px;overflow:hidden;max-height:90vh;display:flex;flex-direction:column;">' +
         '<div style="background:#1F130C;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">' +
           '<strong style="font-family:Georgia,serif;font-size:19px;color:#C5A059;">Reserve Your Chair</strong>' +
-          '<button onclick="closeGentModalClean()" style="background:#2B1B12;color:#C5A059;border:1px solid #5C4535;padding:4px 10px;border-radius:6px;">✕</button>' +
+          '<button type="button" onclick="closeGentModalClean()" style="background:#2B1B12;color:#C5A059;border:1px solid #5C4535;padding:4px 10px;border-radius:6px;cursor:pointer;">✕</button>' +
         '</div>' +
         '<div style="padding:14px 16px;overflow-y:auto;flex:1;color:#1A110B;">' +
           '<div style="font-size:11px;font-weight:800;color:#5C4535;margin-bottom:6px;">1. SELECT UNLIMITED SERVICES</div>' +
@@ -161,7 +161,7 @@
             '<input id="bPhone" type="tel" maxlength="10" value="' + sPhone + '" placeholder="10-digit Mobile" style="padding:9px;border-radius:8px;border:1px solid #C5A059;" />' +
           '</div>' +
           '<div id="bErr" style="color:#B00020;font-size:12px;font-weight:700;margin-bottom:6px;"></div>' +
-          '<button id="bDoneBtn" style="width:100%;background:#1F130C;color:#C5A059;border:1.5px solid #C5A059;padding:12px;border-radius:10px;font-weight:800;cursor:pointer;">CONFIRM BOOKING</button>' +
+          '<button type="button" id="bDoneBtn" style="width:100%;background:#1F130C;color:#C5A059;border:1.5px solid #C5A059;padding:12px;border-radius:10px;font-weight:800;cursor:pointer;">CONFIRM BOOKING</button>' +
         '</div>' +
       '</div>'
     );
@@ -197,7 +197,7 @@
         var bad = busy.some(function (b) { return m < b.e && m + dur > b.s; });
         if (bad) continue;
         var t24 = to24(m), on = selTime === t24;
-        html += '<button type="button" onclick="pickT(\'' + t24 + '\')" style="padding:7px 2px;border-radius:6px;border:1px solid #1F130C;background:' + (on ? '#1F130C' : '#FFF') + ';color:' + (on ? '#C5A059' : '#1A110B') + ';font-size:11px;font-weight:700;">' + t12(t24) + '</button>';
+        html += '<button type="button" onclick="pickT(\'' + t24 + '\')" style="padding:7px 2px;border-radius:6px;border:1px solid #1F130C;background:' + (on ? '#1F130C' : '#FFF') + ';color:' + (on ? '#C5A059' : '#1A110B') + ';font-size:11px;font-weight:700;cursor:pointer;">' + t12(t24) + '</button>';
       }
       document.getElementById('bSlots').innerHTML = html || '<div style="grid-column:1/-1;color:#991B1B;font-size:12px;">No slots free for selected time.</div>';
     }
@@ -255,7 +255,7 @@
           '<div style="font-size:13px;line-height:1.7;margin-bottom:12px;">Services: <strong>' + names + '</strong><br>Date: ' + dt + ' • Total: <strong>₹' + price + '</strong><br>Arrive by: <strong>' + r12(selTime) + '</strong></div>' +
           '<div style="display:flex;gap:8px;">' +
             '<a href="' + gCal + '" target="_blank" style="flex:1;text-align:center;background:#C5A059;color:#1A110B;padding:10px;border-radius:8px;font-size:12px;font-weight:800;text-decoration:none;">📅 PHONE ALARM</a>' +
-            '<button onclick="closeGentModalClean()" style="background:#2B1B12;color:#FFF;border:1px solid #5C4535;padding:10px 14px;border-radius:8px;font-size:12px;">DONE</button>' +
+            '<button type="button" onclick="closeGentModalClean()" style="background:#2B1B12;color:#FFF;border:1px solid #5C4535;padding:10px 14px;border-radius:8px;font-size:12px;cursor:pointer;">DONE</button>' +
           '</div>' +
         '</div>'
       );
@@ -264,7 +264,6 @@
     drawChips(); drawSlots();
   }
 
-  // ALSO INJECT VIP PASS + REMINDER WHEN SCROLL BOOKING IS USED
   async function attachScrollConfirmPass() {
     if (passLock) return;
     var btns = document.querySelectorAll('button, a');
@@ -307,7 +306,7 @@
         '<div style="font-size:12px;color:#E8CFA0;margin-bottom:10px;">🔔 Arrive 10 mins early (' + (rep12 || slot12) + ')</div>' +
         '<div style="display:flex;justify-content:space-between;gap:8px;">' +
           '<a href="' + gCal + '" target="_blank" style="background:rgba(197,160,89,0.2);border:1px solid #C5A059;color:#E8CFA0;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;">📅 Phone Alarm</a>' +
-          '<button type="button" onclick="canByCode(\'' + code + '\')" style="background:transparent;border:1px solid #F87171;color:#FCA5A5;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;">✕ Cancel</button>' +
+          '<button type="button" onclick="canByCode(\'' + code + '\')" style="background:transparent;border:1px solid #F87171;color:#FCA5A5;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">✕ Cancel</button>' +
         '</div>';
       if (waBtn.parentElement && waBtn.parentElement.parentElement) {
         waBtn.parentElement.parentElement.insertBefore(box, waBtn.parentElement);
@@ -327,11 +326,11 @@
       '<div style="width:100%;max-width:440px;background:#1F130C;border:1.5px solid #C5A059;border-radius:16px;padding:18px;color:#F7F3EB;max-height:85vh;overflow-y:auto;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
           '<strong style="font-family:Georgia,serif;font-size:19px;color:#C5A059;">My Bookings</strong>' +
-          '<button onclick="closeGentModalClean()" style="background:#2B1B12;color:#C5A059;border:1px solid #5C4535;padding:4px 10px;border-radius:6px;">✕</button>' +
+          '<button type="button" onclick="closeGentModalClean()" style="background:#2B1B12;color:#C5A059;border:1px solid #5C4535;padding:4px 10px;border-radius:6px;cursor:pointer;">✕</button>' +
         '</div>' +
         '<div style="display:flex;gap:6px;margin-bottom:12px;">' +
           '<input id="myPh" type="tel" maxlength="10" value="' + sp + '" placeholder="10-digit Mobile" style="flex:1;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;" />' +
-          '<button id="myGo" style="background:#C5A059;color:#1A110B;border:none;padding:10px 14px;border-radius:8px;font-weight:800;">FIND</button>' +
+          '<button type="button" id="myGo" style="background:#C5A059;color:#1A110B;border:none;padding:10px 14px;border-radius:8px;font-weight:800;cursor:pointer;">FIND</button>' +
         '</div>' +
         '<div id="myRes"></div>' +
       '</div>'
@@ -345,5 +344,4 @@
     var box = document.getElementById('myRes');
     if (ph.length !== 10) { box.innerHTML = '<small style="color:#FCA5A5;">10-digit number daalein</small>'; return; }
     localStorage.setItem('gent_cust_phone', ph);
-    var r = await db().from('appointments').select('*').eq('customer_phone', ph).order('created_at', { ascending: false });
-    var act = (r.data || []).filter(function (a) { return a.status !== 'cancelled' && a.status !== 'complete
+    var r = await db().from('appointments').select('*').eq('customer_phone', ph).order('c
