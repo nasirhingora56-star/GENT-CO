@@ -113,14 +113,26 @@
       document.getElementById('dt').textContent = n.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
     }, 1000);
 
-    function getCreds() {
+        async function getCreds() {
+      if (window._tvCreds) return window._tvCreds;
       var u = window.SUPABASE_URL || (typeof supabaseUrl !== 'undefined' ? supabaseUrl : '') || localStorage.getItem('gent_sb_url') || '';
       var k = window.SUPABASE_ANON_KEY || (typeof supabaseKey !== 'undefined' ? supabaseKey : '') || localStorage.getItem('gent_sb_key') || '';
-      return (u && k) ? { u: u, k: k } : null;
+      if (!u || !k) {
+        try {
+          var r = await fetch('assets/js/config.js');
+          var t = await r.text();
+          var um = t.match(/https:\/\/[a-z0-9]+\.supabase\.co/i);
+          var km = t.match(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/);
+          if (um && km) { u = um[0]; k = km[0]; }
+        } catch (e) {}
+      }
+      if (u && k) { window._tvCreds = { u: u, k: k }; return window._tvCreds; }
+      return null;
     }
 
     async function refreshTV() {
-      var c = getCreds();
+      var c = await getCreds();
+      
       if (!c) return;
       var h = { apikey: c.k, Authorization: 'Bearer ' + c.k };
       var dt = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
