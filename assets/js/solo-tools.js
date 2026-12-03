@@ -69,20 +69,21 @@
     var m = document.createElement('div'); m.id = 'bakiMod';
     m.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(12,8,5,0.9);display:flex;align-items:center;justify-content:center;padding:16px;';
     m.innerHTML =
-      '<div style="width:96%;max-width:680px;background:#1F130C;border:2px solid #C5A059;border-radius:18px;padding:20px;color:#F7F3EB;max-height:90vh;display:flex;flex-direction:column;">' +
+      '<div style="width:96%;max-width:720px;background:#1F130C;border:2px solid #C5A059;border-radius:18px;padding:20px;color:#F7F3EB;max-height:90vh;display:flex;flex-direction:column;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #4A3728;padding-bottom:12px;margin-bottom:12px;">' +
           '<strong style="color:#C5A059;font-size:19px;">📒 Baki / Khata Register • બાકી હિસાબ</strong>' +
           '<button id="bClose" style="background:#2B1B12;color:#C5A059;border:1px solid #5C4535;padding:5px 12px;border-radius:8px;cursor:pointer;">✕</button>' +
         '</div>' +
         '<div style="background:#2B1B12;border:1px solid #5C4535;border-radius:12px;padding:12px;margin-bottom:14px;">' +
-          '<div style="font-size:11px;font-weight:800;color:#C5A059;margin-bottom:8px;">+ ADD DIRECT BAKI ENTRY • નવી બાકી ઉમેરો</div>' +
+          '<div style="font-size:11px;font-weight:800;color:#C5A059;margin-bottom:8px;">+ ADD DIRECT BAKI / PART-PAYMENT • નવી બાકી ઉમેરો</div>' +
           '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">' +
             '<input id="bkName" placeholder="Customer Name / નામ" style="padding:10px;border-radius:8px;border:1px solid #5C4535;background:#1F130C;color:#FFF;" />' +
             '<input id="bkPhone" type="tel" maxlength="10" placeholder="10-digit Mobile" style="padding:10px;border-radius:8px;border:1px solid #5C4535;background:#1F130C;color:#FFF;" />' +
           '</div>' +
-          '<div style="display:grid;grid-template-columns:1.4fr 1fr auto;gap:8px;">' +
-            '<input id="bkNote" placeholder="Service / Note (e.g. Haircut)" style="padding:10px;border-radius:8px;border:1px solid #5C4535;background:#1F130C;color:#FFF;" />' +
-            '<input id="bkAmt" type="number" placeholder="Baki ₹" style="padding:10px;border-radius:8px;border:1px solid #5C4535;background:#1F130C;color:#FFF;" />' +
+          '<div style="display:grid;grid-template-columns:1.2fr 0.8fr 0.8fr auto;gap:8px;">' +
+            '<input id="bkNote" placeholder="Service / Note" style="padding:10px;border-radius:8px;border:1px solid #5C4535;background:#1F130C;color:#FFF;" />' +
+            '<input id="bkTot" type="number" placeholder="Total Bill ₹" style="padding:10px;border-radius:8px;border:1px solid #5C4535;background:#1F130C;color:#FFF;" />' +
+            '<input id="bkPaidNow" type="number" placeholder="Paid ₹ (0)" style="padding:10px;border-radius:8px;border:1px solid #5C4535;background:#1F130C;color:#FFF;" />' +
             '<button type="button" id="bkAddBtn" style="background:#C5A059;color:#1A110B;border:none;padding:10px 16px;border-radius:8px;font-weight:800;cursor:pointer;">SAVE</button>' +
           '</div>' +
           '<div id="bkErr" style="color:#FCA5A5;font-size:12px;font-weight:700;margin-top:6px;"></div>' +
@@ -98,15 +99,18 @@
       var nm = document.getElementById('bkName').value.trim();
       var ph = document.getElementById('bkPhone').value.replace(/\D/g, '');
       var nt = document.getElementById('bkNote').value.trim() || 'Grooming Baki';
-      var amt = Number(document.getElementById('bkAmt').value || 0);
-      if (!nm || amt <= 0) { errBox.textContent = 'Please enter customer name and Baki amount.'; return; }
+      var totAmt = Number(document.getElementById('bkTot').value || 0);
+      var paidNow = Number(document.getElementById('bkPaidNow').value || 0);
+      if (!nm || totAmt <= 0 || paidNow >= totAmt) {
+        errBox.textContent = 'Enter name, Total Bill ₹, and Paid ₹ less than Total Bill.';
+        return;
+      }
 
       var btn = document.getElementById('bkAddBtn');
       btn.textContent = '...'; btn.disabled = true;
 
       try {
         var usePh = (ph.length === 10) ? ph : ('90000' + Math.floor(10000 + Math.random() * 89999));
-
         var ex = await c.from('customers').select('id').eq('phone', usePh).limit(1);
         var cid = (ex.data && ex.data.length) ? ex.data[0].id : null;
         if (!cid) {
@@ -119,11 +123,12 @@
         var defaultSvcId = (sRes.data && sRes.data.length) ? sRes.data[0].id : null;
 
         var dt = OakUtils.getISTTodayString();
+        var payStatus = paidNow > 0 ? 'partial' : 'baki';
         var payload = {
           customer_id: cid, customer_name: nm, customer_phone: usePh,
           service_name: nt, appointment_date: dt, start_time: '12:00:00', end_time: '12:15:00',
-          service_price: amt, paid_amount: 0, duration_minutes: 15,
-          status: 'completed', payment_status: 'baki', booking_code: 'BK-' + Math.floor(1000 + Math.random() * 9000)
+          service_price: totAmt, paid_amount: paidNow, duration_minutes: 15,
+          status: 'completed', payment_status: payStatus, booking_code: 'BK-' + Math.floor(1000 + Math.random() * 9000)
         };
         if (defaultSvcId) payload.service_id = defaultSvcId;
 
@@ -134,7 +139,8 @@
           document.getElementById('bkName').value = '';
           document.getElementById('bkPhone').value = '';
           document.getElementById('bkNote').value = '';
-          document.getElementById('bkAmt').value = '';
+          document.getElementById('bkTot').value = '';
+          document.getElementById('bkPaidNow').value = '';
           await renderBakiRows();
           await refreshTopStatus();
         }
@@ -160,11 +166,33 @@
         var waLink = (cleanPh.length === 10 && !cleanPh.startsWith('90000'))
           ? '<a href="https://wa.me/91' + cleanPh + '?text=' + encodeURIComponent(waMsg) + '" target="_blank" style="background:#10B981;color:#06281E;padding:7px 10px;border-radius:6px;font-size:11px;font-weight:800;text-decoration:none;">WhatsApp</a>'
           : '';
-        return '<div style="background:#2B1B12;border:1px solid #5C4535;border-radius:10px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;">' +
-          '<div><strong style="font-size:15px;color:#FFF;">' + a.customer_name + '</strong> <span style="color:#FCA5A5;font-weight:800;">(Due: ₹' + rem + ')</span><br><small style="color:#B8A99A;">' + (a.service_name || '') + ' • ' + String(a.appointment_date).slice(0, 10) + (pd > 0 ? (' • Paid: ₹' + pd) : '') + '</small></div>' +
-          '<div style="display:flex;gap:6px;align-items:center;">' + waLink + '<button data-id="' + a.id + '" data-tot="' + tot + '" class="clearBakiBtn" style="background:#C5A059;color:#1A110B;border:none;padding:7px 12px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;">✓ PAID</button></div>' +
+        return '<div style="background:#2B1B12;border:1px solid #5C4535;border-radius:10px;padding:12px;margin-bottom:8px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">' +
+          '<div><strong style="font-size:15px;color:#FFF;">' + a.customer_name + '</strong> <span style="color:#FCA5A5;font-weight:800;">(Due: ₹' + rem + ')</span><br><small style="color:#B8A99A;">' + (a.service_name || '') + ' • Bill: ₹' + tot + ' • Paid: ₹' + pd + '</small></div>' +
+          '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
+            waLink +
+            '<button data-id="' + a.id + '" data-tot="' + tot + '" data-pd="' + pd + '" class="partPayBtn" style="background:#2563EB;color:#FFF;border:none;padding:7px 10px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;">+ PART PAY</button>' +
+            '<button data-id="' + a.id + '" data-tot="' + tot + '" class="clearBakiBtn" style="background:#C5A059;color:#1A110B;border:none;padding:7px 11px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;">✓ FULL PAID</button>' +
+          '</div>' +
         '</div>';
       }).join('');
+
+      document.querySelectorAll('.partPayBtn').forEach(function (btn) {
+        btn.onclick = async function () {
+          var id = btn.getAttribute('data-id');
+          var tot = Number(btn.getAttribute('data-tot') || 0);
+          var pd = Number(btn.getAttribute('data-pd') || 0);
+          var rem = tot - pd;
+          var addStr = prompt('Remaining Due: ₹' + rem + '\nEnter Part Payment received ₹ (કેટલા ₹ જમા થયા?):');
+          if (!addStr) return;
+          var addAmt = Number(addStr);
+          if (isNaN(addAmt) || addAmt <= 0) { alert('Enter valid amount.'); return; }
+          var newPaid = Math.min(tot, pd + addAmt);
+          var newStatus = (newPaid >= tot) ? 'paid' : 'partial';
+          await c.from('appointments').update({ payment_status: newStatus, paid_amount: newPaid }).eq('id', id);
+          renderBakiRows();
+          refreshTopStatus();
+        };
+      });
 
       document.querySelectorAll('.clearBakiBtn').forEach(function (btn) {
         btn.onclick = async function () {
@@ -198,8 +226,8 @@
           '<div style="font-size:12px;font-weight:800;margin-bottom:6px;">2. AVAILABLE FREE SLOTS TODAY</div><div id="wSlots" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px;max-height:130px;overflow-y:auto;"></div>' +
           '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;"><input id="wName" placeholder="Customer Name" style="padding:11px;border-radius:8px;border:1.5px solid #C5A059;" /><input id="wPhone" type="tel" maxlength="10" placeholder="10-digit Mobile (Optional)" style="padding:11px;border-radius:8px;border:1.5px solid #C5A059;" /></div>' +
           '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">' +
-            '<select id="wPayMode" style="padding:11px;border-radius:8px;border:1.5px solid #C5A059;font-weight:700;"><option value="unpaid">Pay After Cut</option><option value="paid">Full Paid Now</option><option value="baki">Full Baki (બાકી)</option><option value="partial">Half Paid + Half Baki</option></select>' +
-            '<input id="wPaidAmt" type="number" placeholder="Paid ₹ (if Half Paid)" style="padding:11px;border-radius:8px;border:1.5px solid #C5A059;" />' +
+            '<select id="wPayMode" style="padding:11px;border-radius:8px;border:1.5px solid #C5A059;font-weight:700;"><option value="unpaid">Pay After Cut</option><option value="paid">Full Paid Now</option><option value="baki">Full Baki (બાકી)</option><option value="partial">Part Payment (અડધા જમા + બાકી)</option></select>' +
+            '<input id="wPaidAmt" type="number" placeholder="Paid ₹ (if Part Payment)" style="padding:11px;border-radius:8px;border:1.5px solid #C5A059;" />' +
           '</div>' +
           '<div id="wErr" style="color:#B00020;font-size:12px;font-weight:700;margin-bottom:8px;"></div>' +
           '<button id="wSave" style="width:100%;background:#1F130C;color:#C5A059;border:2px solid #C5A059;padding:14px;border-radius:10px;font-weight:800;cursor:pointer;">ADD TO QUEUE</button>' +
@@ -255,31 +283,4 @@
         if (ins.data) cid = ins.data.id;
       }
 
-      var ch = sel.map(function (id) { return svcs.find(function (x) { return String(x.id) === id; }); }).filter(Boolean);
-      var names = ch.map(function (x) { return x.name; }).join(' + ');
-      var price = ch.reduce(function (a, b) { return a + Number(b.price || 0); }, 0);
-      var dur = ch.reduce(function (a, b) { return a + Number(b.duration_minutes || 30); }, 0);
-      var mode = document.getElementById('wPayMode').value;
-      var paidAmt = mode === 'paid' ? price : (mode === 'partial' ? Number(document.getElementById('wPaidAmt').value || 0) : 0);
-
-      var dt = OakUtils.getISTTodayString();
-      var code = 'WK-' + Math.floor(1000 + Math.random() * 9000);
-      var end24 = OakUtils.minutesToTime(OakUtils.timeToMinutes(selTime) + dur);
-      var res = await c.from('appointments').insert([{
-        customer_id: cid, customer_name: nm, customer_phone: ph, service_id: ch[0].id,
-        service_name: names, appointment_date: dt, start_time: selTime + ':00', end_time: end24,
-        service_price: price, paid_amount: paidAmt, duration_minutes: dur,
-        status: 'confirmed', payment_status: mode, booking_code: code
-      }]);
-      if (res.error) { err.textContent = res.error.message; return; }
-      m.remove();
-      window.location.reload();
-    };
-
-    renderChips(); renderSlots();
-  }
-
-  setInterval(refreshTopStatus, 5000);
-  setTimeout(refreshTopStatus, 600);
-})();
-                                       
+      var ch = sel.map(function (id) { return svcs.find(function (x) { return String(x.id) === id; }); }).filt
