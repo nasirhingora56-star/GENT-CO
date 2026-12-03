@@ -1,5 +1,5 @@
 (function () {
-  var svcs = [], selIds = [], selTime = '', lock = false;
+  var svcs = [], selIds = [], selTime = '';
 
   function db() {
     return window.supabaseClient || null;
@@ -95,7 +95,7 @@
     modal('<div style="width:96%;max-width:700px;background:#FAF7F2;border:2px solid #C5A059;border-radius:20px;overflow:hidden;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.65);">' +
       '<div style="background:#1F130C;padding:18px 24px;display:flex;justify-content:space-between;align-items:center;"><strong style="font-family:Georgia,serif;color:#C5A059;font-size:23px;">Reserve Your Chair</strong><button onclick="closeMod()" style="background:#2B1B12;color:#C5A059;border:1px solid #5C4535;padding:7px 14px;border-radius:8px;font-size:15px;cursor:pointer;">✕</button></div>' +
       '<div style="padding:20px 24px;overflow-y:auto;flex:1;color:#1A110B;">' +
-        '<div style="font-size:12px;font-weight:800;letter-spacing:1px;color:#5C4535;margin-bottom:8px;">1. SELECT UNLIMITED SERVICES</div><div id="bC" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:12px;"></div>' +
+        '<div style="font-size:12px;font-weight:800;letter-spacing:1px;color:#5C4535;margin-bottom:8px;">1. SELECT SERVICES</div><div id="bC" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:12px;"></div>' +
         '<div id="bT" style="background:#1F130C;color:#C5A059;padding:12px 16px;border-radius:10px;font-size:15px;font-weight:700;margin-bottom:16px;">Total: ₹0</div>' +
         '<div style="font-size:12px;font-weight:800;letter-spacing:1px;color:#5C4535;margin-bottom:8px;">2. DATE & SLOT</div><input type="date" id="bD" min="' + today + '" value="' + today + '" style="width:100%;padding:12px 14px;font-size:15px;border-radius:10px;border:1.5px solid #C5A059;margin-bottom:12px;" />' +
         '<div id="bS" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px;max-height:165px;overflow-y:auto;"></div>' +
@@ -126,7 +126,7 @@
         var t24 = OakUtils.minutesToTime(m).slice(0, 5), on = selTime === t24;
         h += '<button type="button" onclick="pSlot(\'' + t24 + '\')" style="padding:10px 4px;border-radius:8px;border:1.5px solid #1F130C;background:' + (on ? '#1F130C' : '#FFF') + ';color:' + (on ? '#C5A059' : '#1A110B') + ';font-size:13px;font-weight:700;cursor:pointer;">' + OakUtils.formatTime12(t24) + '</button>';
       }
-      document.getElementById('bS').innerHTML = h || '<div style="grid-column:1/-1;color:#991B1B;font-size:13px;">No free slots.</div>';
+      document.getElementById('bS').innerHTML = h || '<div style="grid-column:1/-1;color:#991B1B;font-size:13px;">No available slots for this date.</div>';
     }
 
     window.tChip = function (id) { var k = String(id), ix = selIds.indexOf(k); ix === -1 ? selIds.push(k) : selIds.splice(ix, 1); chips(); slots(); };
@@ -135,7 +135,7 @@
 
     document.getElementById('bGo').onclick = async function () {
       var err = document.getElementById('bE'), nm = document.getElementById('bN').value.trim(), ph = document.getElementById('bP').value.replace(/\D/g, ''), dt = document.getElementById('bD').value;
-      if (!selIds.length || !selTime || !nm || ph.length !== 10) { err.textContent = 'कृपया सर्विस, स्लॉट, नाम और 10-डिजिट नंबर भरें।'; return; }
+      if (!selIds.length || !selTime || !nm || ph.length !== 10) { err.textContent = 'Please select service, time slot, name, and 10-digit mobile number.'; return; }
       localStorage.setItem('gent_cust_name', nm); localStorage.setItem('gent_cust_phone', ph);
       var ch = selIds.map(function (id) { return list.find(function (x) { return String(x.id) === id; }); }).filter(Boolean);
       var names = ch.map(function (x) { return x.name; }).join(' + '), price = ch.reduce(function (a, b) { return a + Number(b.price || 0); }, 0), dur = ch.reduce(function (a, b) { return a + Number(b.duration_minutes || 30); }, 0);
@@ -153,7 +153,7 @@
 
       var allToday = await c.from('appointments').select('start_time,status').eq('appointment_date', dt);
       var ahead = (allToday.data || []).filter(function (x) { return x.status !== 'cancelled' && x.status !== 'completed' && OakUtils.timeToMinutes(x.start_time) < OakUtils.timeToMinutes(selTime); }).length;
-      var qMsg = ahead === 0 ? 'आपसे पहले कोई नहीं है — सीधा नंबर लगेगा!' : ('आपसे पहले ' + ahead + ' लोगों का नंबर है।');
+      var qMsg = ahead === 0 ? 'You are next in line — zero wait time!' : (ahead + (ahead === 1 ? ' guest is ahead of you.' : ' guests are ahead of you.'));
 
       var gCal = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('GENT & CO (' + names + ')') + '&dates=' + dt.replace(/-/g, '') + 'T' + selTime.replace(':', '') + '00/' + dt.replace(/-/g, '') + 'T' + end24.slice(0, 5).replace(':', '') + '00';
       selIds = [];
@@ -179,21 +179,21 @@
 
   async function runMy() {
     var ph = document.getElementById('myPh').value.replace(/\D/g, ''), box = document.getElementById('myRes');
-    if (ph.length !== 10) { box.innerHTML = '<small style="color:#FCA5A5;font-size:13px;">10-digit number daalein</small>'; return; }
+    if (ph.length !== 10) { box.innerHTML = '<small style="color:#FCA5A5;font-size:13px;">Please enter a valid 10-digit mobile number.</small>'; return; }
     localStorage.setItem('gent_cust_phone', ph);
     var r = await db().from('appointments').select('*').eq('customer_phone', ph).order('created_at', { ascending: false });
     var act = (r.data || []).filter(function (a) { return a.status !== 'cancelled' && a.status !== 'completed'; });
     box.innerHTML = act.length ? act.map(function (a) {
       return '<div style="background:#2B1B12;border:1px solid #5C4535;border-radius:10px;padding:14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;"><div style="font-size:14px;"><strong style="color:#C5A059;font-size:16px;">' + (a.service_name || 'Grooming') + '</strong><br>' + String(a.appointment_date).slice(0, 10) + ' • ' + OakUtils.formatTime12(a.start_time) + '</div><button onclick="delMy(\'' + a.id + '\')" style="background:#991B1B;color:#FFF;border:none;padding:8px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;">Cancel</button></div>';
-    }).join('') : '<small style="color:#B8A99A;font-size:14px;">Koi active booking nahi hai.</small>';
+    }).join('') : '<small style="color:#B8A99A;font-size:14px;">No active bookings found.</small>';
   }
 
   window.delMy = async function (id) {
-    if (!confirm('Booking cancel karein?')) return;
+    if (!confirm('Are you sure you want to cancel this booking?')) return;
     await db().from('appointments').update({ status: 'cancelled' }).eq('id', id);
     runMy();
   };
 
   setInterval(addHeroBtn, 800);
 })();
-                                                                                                                                                             
+      
