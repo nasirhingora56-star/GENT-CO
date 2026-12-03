@@ -409,5 +409,30 @@
 
   window.refreshSoloTools = initSoloUI;
   setInterval(initSoloUI, 2000);
-})();
+})();  // LIVE WHATSAPP REMINDER BANNER ON ADMIN DASHBOARD
+  var lastSeenApptId = localStorage.getItem('gent_last_seen_appt') || '';
+  setInterval(async function () {
+    if (typeof sb === 'undefined') return;
+    var ov = document.getElementById('tab-overview');
+    if (!ov) return;
+    var r = await sb.from('appointments').select('*').eq('status', 'confirmed').order('created_at', { ascending: false }).limit(1);
+    var latest = (r.data && r.data.length) ? r.data[0] : null;
+    if (!latest) return;
+
+    var bar = document.getElementById('adminWaAlertBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'adminWaAlertBar';
+      bar.style.cssText = 'background:#064E3B;border:1.5px solid #10B981;color:#ECFDF5;padding:12px 16px;border-radius:12px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;';
+      ov.insertBefore(bar, ov.firstChild);
+    }
+
+    var ph = String(latest.customer_phone || '').replace(/\D/g, '');
+    if (ph.length === 10) ph = '91' + ph;
+    var msg = encodeURIComponent('Namaste ' + (latest.customer_name || 'Guest') + ' ji! GENT & CO mein aapki booking (' + (latest.service_name || 'Grooming') + ') ' + String(latest.start_time || '').slice(0, 5) + ' par confirmed hai. Kripya 10 min pehle pahuchein!');
+    bar.innerHTML =
+      '<div><strong style="color:#6EE7B7;font-size:12px;">● LATEST BOOKING ALERT:</strong> <span style="font-size:13px;">' + (latest.customer_name || 'Guest') + ' (' + (latest.service_name || '') + ' • ' + String(latest.start_time || '').slice(0, 5) + ')</span></div>' +
+      (ph.length >= 10 ? '<a href="https://wa.me/' + ph + '?text=' + msg + '" target="_blank" style="background:#25D366;color:#111;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:800;text-decoration:none;">💬 Send WhatsApp</a>' : '');
+  }, 3000);
+
         
