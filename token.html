@@ -16,7 +16,6 @@
     .clock .time { font-size: 22px; font-weight: 800; color: #E8CFA0; }
     .clock .date { font-size: 11px; color: #B8A99A; }
 
-    /* ROYAL HERO TOKEN DISPLAY */
     .hero {
       background: radial-gradient(circle at top, #2E1C11 0%, #160D08 100%);
       border: 2px solid #C5A059;
@@ -52,7 +51,6 @@
     .stats small { display: block; font-size: 11px; color: #B8A99A; }
     .stats strong { display: block; font-size: 19px; color: #E8CFA0; }
 
-    /* SINGLE-LINE NEXT IN QUEUE */
     .card { background: #1F130C; border: 1px solid rgba(197,160,89,0.35); border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; }
     .chead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 11px; color: #C5A059; font-weight: 800; letter-spacing: 1.2px; }
     .q-single {
@@ -65,7 +63,6 @@
     .q-sub { font-size: 13px; color: #B8A99A; font-weight: 400; }
     .q-right { text-align: right; white-space: nowrap; }
 
-    /* BIG RATE CARD & PROMO BOX WITH BOTTOM SLIDE LINE */
     .big-promo {
       background: #1F130C; border: 1.5px solid rgba(197,160,89,0.45); border-radius: 18px;
       padding: 18px 18px 14px; margin-bottom: 14px; min-height: 225px;
@@ -81,10 +78,10 @@
     .pgrid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-top: 12px; }
     .pbox { background: #2B1B12; border: 1px solid rgba(197,160,89,0.35); border-radius: 12px; padding: 16px 10px; text-align: center; font-size: 14px; }
 
-    /* BOTTOM SLIDE LINE INSIDE BIG BOX */
     .slide-footer { margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(197,160,89,0.18); }
     .slide-line-bg { width: 100%; height: 4px; background: rgba(197,160,89,0.18); border-radius: 99px; overflow: hidden; }
-    .slide-line-fill { height: 100%; width: 33.33%; background: linear-gradient(90deg, #E8CFA0, #C5A059); border-radius: 99px; transition: transform 0.5s ease; }
+    .slide-line-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #E8CFA0, #C5A059); border-radius: 99px; }
+    .slide-line-fill.run { width: 100%; transition: width 6s linear; }
     .slide-tabs { display: flex; justify-content: space-between; margin-top: 6px; font-size: 10px; font-weight: 700; color: #B8A99A; letter-spacing: 1px; }
     .slide-tabs span { cursor: pointer; }
     .slide-tabs span.on { color: #C5A059; }
@@ -92,7 +89,6 @@
     .qr { background: #1F130C; border: 1px solid rgba(197,160,89,0.35); border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 14px; }
     .qr img { width: 64px; height: 64px; background: #FFF; padding: 4px; border-radius: 8px; }
 
-    /* SLIM RUNNING TICKER BAR AT BOTTOM */
     .ticker-bar {
       position: fixed; left: 0; right: 0; bottom: 0; height: 34px;
       background: linear-gradient(90deg, #1F130C, #2B1B12, #1F130C);
@@ -135,7 +131,6 @@
     <div id="qList"><p style="color:#B8A99A;font-size:13px;">अभी कोई वेटिंग नहीं है — सीधा नंबर लगेगा।</p></div>
   </div>
 
-  <!-- BIG RATE CARD & PROMO BOX WITH SLIDING LINE AT BOTTOM -->
   <div class="big-promo">
     <div>
       <div class="slide active" id="sl0">
@@ -184,16 +179,25 @@
   </div>
 
   <script>
-    var slIdx = 0;
+    var slIdx = 0, slTimer = null;
+    function startLineAnim() {
+      var fill = document.getElementById('slideFill');
+      fill.classList.remove('run');
+      fill.style.width = '0%';
+      void fill.offsetWidth;
+      fill.classList.add('run');
+    }
     function goSlide(idx) {
       document.getElementById('sl' + slIdx).classList.remove('active');
       document.getElementById('st' + slIdx).classList.remove('on');
       slIdx = idx;
       document.getElementById('sl' + slIdx).classList.add('active');
       document.getElementById('st' + slIdx).classList.add('on');
-      document.getElementById('slideFill').style.transform = 'translateX(' + (slIdx * 100) + '%)';
+      startLineAnim();
+      clearTimeout(slTimer);
+      slTimer = setTimeout(function () { goSlide((slIdx + 1) % 3); }, 6000);
     }
-    setInterval(function () { goSlide((slIdx + 1) % 3); }, 6000);
+    goSlide(0);
 
     setInterval(function () {
       var n = new Date();
