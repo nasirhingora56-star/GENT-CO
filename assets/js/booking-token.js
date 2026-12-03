@@ -1,6 +1,10 @@
 (function () {
   var isRunning = false;
   var reminderTimer = null;
+  var allServicesCache = [];
+  var selectedServiceIds = [];
+  var selectedDateVal = '';
+  var selectedTime24 = '';
 
   function getClient() {
     var c = window.supabaseClient || (typeof sb !== 'undefined' ? sb : null);
@@ -8,6 +12,11 @@
       c = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
     }
     return c;
+  }
+
+  function todayIST() {
+    var d = new Date(Date.now() + 5.5 * 3600000);
+    return d.toISOString().slice(0, 10);
   }
 
   function formatTime12(time24) {
@@ -41,25 +50,52 @@
     return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0);
   }
 
-  // 1. PLACE "MY BOOKING" BUTTON RIGHT NEXT TO "EXPLORE MENU"
-  function injectHeroMyBookingButton() {
-    var existing = document.getElementById('heroMyBookingBtn');
-    if (existing) {
-      existing.onclick = window.openGentMyBookingModal;
-      return;
-    }
+  function minsToTime24(mins) {
+    var hh = String(Math.floor(mins / 60) % 24).padStart(2, '0');
+    var mm = String(mins % 60).padStart(2, '0');
+    return hh + ':' + mm;
+  }
 
+  async function ensureServicesLoaded() {
+    if (allServicesCache.length) return allServicesCache;
+    var client = getClient();
+    if (!client) return [];
+    var res = await client.from('services').select('*').order('created_at', { ascending: true });
+    allServicesCache = (res.data || []).filter(function (s) { return s.is_active !== false; });
+    return allServicesCache;
+  }
+
+  // 1. WIRE HERO BUTTONS: RESERVE YOUR CHAIR (POPUP), EXPLORE MENU (POPUP), MY BOOKING (POPUP)
+  function wireHeroButtons() {
     var allBtns = document.querySelectorAll('a, button');
     var exploreBtn = null;
+    var reserveBtn = null;
+
     for (var i = 0; i < allBtns.length; i++) {
       var txt = (allBtns[i].textContent || '').trim().toUpperCase();
-      if (txt === 'EXPLORE MENU') {
-        exploreBtn = allBtns[i];
-        break;
-      }
+      if (txt === 'EXPLORE MENU') exploreBtn = allBtns[i];
+      if (txt === 'RESERVE YOUR CHAIR') reserveBtn = allBtns[i];
     }
 
-    if (exploreBtn && exploreBtn.parentElement) {
+    if (reserveBtn && !reserveBtn.dataset.popupWired) {
+      reserveBtn.dataset.popupWired = '1';
+      reserveBtn.onclick = function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        window.openUnlimitedBookingModal();
+      };
+    }
+
+    if (exploreBtn && !exploreBtn.dataset.popupWired) {
+      exploreBtn.dataset.popupWired = '1';
+      exploreBtn.onclick = function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        window.openLuxuryMenuModal();
+      };
+    }
+
+    if (exploreBtn && exploreBtn.parentElement && !document.getElementById('heroMyBookingBtn')) {
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.id = 'heroMyBookingBtn';
@@ -76,330 +112,317 @@
     }
   }
 
-  window.openGentMyBookingModal = function () {
-    var old = document.getElementById('gentBookingModal');
+  // 2. LUXURY MENU POPUP (NO PAGE SCROLL + MULTI-SELECT DIRECT TO BOOKING)
+  window.openLuxuryMenuModal = async function () {
+    var old = document.getElementById('gentLuxuryModal');
     if (old) old.remove();
 
-    var savedPh = localStorage.getItem('gent_cust_phone') || '';
+    var svcs = await ensureServicesLoaded();
     var modal = document.createElement('div');
-    modal.id = 'gentBookingModal';
+    modal.id = 'gentLuxuryModal';
     modal.style.cssText =
-      'position:fixed;inset:0;z-index:99999;background:rgba(15,10,6,0.85);' +
-      'display:flex;align-items:center;justify-content:center;padding:16px;';
+      'position:fixed;inset:0;z-index:99999;background:rgba(15,10,6,0.88);' +
+      'display:flex;align-items:center;justify-content:center;padding:14px;';
 
     modal.innerHTML =
-      '<div style="width:100%;max-width:460px;background:#1F130C;border:1.5px solid #C5A059;border-radius:16px;padding:20px;color:#F7F3EB;box-shadow:0 20px 45px rgba(0,0,0,0.6);max-height:85vh;overflow-y:auto;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
+      '<div style="width:100%;max-width:520px;background:#1F130C;border:1.5px solid #C5A059;border-radius:18px;padding:20px;color:#F7F3EB;box-shadow:0 24px 50px rgba(0,0,0,0.65);max-height:88vh;display:flex;flex-direction:column;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(197,160,89,0.25);padding-bottom:12px;margin-bottom:12px;">' +
           '<div>' +
-            '<div style="font-size:10px;letter-spacing:2px;color:#C5A059;font-weight:700;">GENT & CO • INSTANT ACCESS</div>' +
-            '<h3 style="font-family:Georgia,serif;font-size:20px;color:#FFF;margin:2px 0 0;">Search & Cancel Booking</h3>' +
+            '<div style="font-size:10px;letter-spacing:2.5px;color:#C5A059;font-weight:700;">GENT & CO • CURATED MENU</div>' +
+            '<h3 style="font-family:Georgia,serif;font-size:22px;color:#FFF;margin:2px 0 0;">Grooming Services</h3>' +
           '</div>' +
-          '<button type="button" id="closeGentModalBtn" style="background:#2B1B12;color:#C5A059;border:1px solid #5C4535;width:34px;height:34px;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;">✕</button>' +
+          '<button type="button" id="closeLuxModalBtn" style="background:#2B1B12;color:#C5A059;border:1px solid #5C4535;width:34px;height:34px;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;">✕</button>' +
         '</div>' +
-        '<p style="font-size:12px;color:#B8A99A;margin-bottom:10px;">अपना 10-डिजिट मोबाइल नंबर डालकर अपनी बुकिंग देखें या कैंसिल करें:</p>' +
-        '<div style="display:flex;gap:8px;margin-bottom:14px;">' +
-          '<input type="tel" id="modalLookupPhone" maxlength="10" value="' + savedPh + '" placeholder="10-digit Mobile Number" style="flex:1;padding:11px 12px;border-radius:10px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;font-size:14px;" />' +
-          '<button type="button" id="modalLookupBtn" style="background:linear-gradient(135deg,#E8CFA0,#C5A059);color:#1A110B;border:none;padding:11px 16px;border-radius:10px;font-size:12px;font-weight:800;cursor:pointer;">SEARCH</button>' +
+        '<p style="font-size:12px;color:#B8A99A;margin-bottom:10px;">एक या एक से ज़्यादा (Unlimited) सर्विसेज़ चुनें और सीधा स्लॉट बुक करें:</p>' +
+        '<div id="luxMenuList" style="overflow-y:auto;flex:1;padding-right:4px;"></div>' +
+        '<div style="border-top:1px solid rgba(197,160,89,0.25);padding-top:12px;margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;">' +
+          '<div id="luxMenuTotalText" style="font-size:13px;color:#E8CFA0;font-weight:700;">0 Services Selected</div>' +
+          '<button type="button" id="luxProceedBookBtn" style="background:linear-gradient(135deg,#E8CFA0,#C5A059);color:#1A110B;border:none;padding:12px 18px;border-radius:10px;font-size:12px;font-weight:800;letter-spacing:1px;cursor:pointer;">BOOK SELECTED →</button>' +
         '</div>' +
-        '<div id="modalLookupResult"></div>' +
       '</div>';
 
     document.body.appendChild(modal);
-
-    document.getElementById('closeGentModalBtn').onclick = function () { modal.remove(); };
+    document.getElementById('closeLuxModalBtn').onclick = function () { modal.remove(); };
     modal.onclick = function (e) { if (e.target === modal) modal.remove(); };
-    document.getElementById('modalLookupBtn').onclick = window.lookupGentModalBookings;
 
-    if (savedPh.length === 10) window.lookupGentModalBookings();
+    function renderMenuItems() {
+      var wrap = document.getElementById('luxMenuList');
+      var totEl = document.getElementById('luxMenuTotalText');
+      if (!wrap) return;
+
+      var totalAmt = 0;
+      var totalDur = 0;
+
+      wrap.innerHTML = svcs.map(function (s) {
+        var isSel = selectedServiceIds.indexOf(String(s.id)) !== -1;
+        if (isSel) {
+          totalAmt += Number(s.price || 0);
+          totalDur += Number(s.duration_minutes || 30);
+        }
+        return '<div onclick="toggleMenuService(\'' + s.id + '\')" style="cursor:pointer;padding:12px 14px;margin-bottom:8px;border-radius:12px;background:' + (isSel ? 'rgba(197,160,89,0.2)' : '#2B1B12') + ';border:1.5px solid ' + (isSel ? '#C5A059' : '#4A3728') + ';display:flex;justify-content:space-between;align-items:center;">' +
+          '<div>' +
+            '<div style="font-size:15px;font-weight:700;color:#FFF;">' + (isSel ? '✓ ' : '') + s.name + '</div>' +
+            '<div style="font-size:12px;color:#B8A99A;margin-top:2px;">⏱ ' + (s.duration_minutes || 30) + ' mins</div>' +
+          '</div>' +
+          '<div style="font-family:Georgia,serif;font-size:17px;font-weight:800;color:#C5A059;">₹' + s.price + '</div>' +
+        '</div>';
+      }).join('');
+
+      totEl.innerHTML = selectedServiceIds.length
+        ? selectedServiceIds.length + ' Selected • <strong>₹' + totalAmt + '</strong> (' + totalDur + 'm)'
+        : 'Select 1 or more services';
+    }
+
+    window.toggleMenuService = function (id) {
+      var sid = String(id);
+      var idx = selectedServiceIds.indexOf(sid);
+      if (idx === -1) selectedServiceIds.push(sid);
+      else selectedServiceIds.splice(idx, 1);
+      renderMenuItems();
+    };
+
+    document.getElementById('luxProceedBookBtn').onclick = function () {
+      modal.remove();
+      window.openUnlimitedBookingModal();
+    };
+
+    renderMenuItems();
   };
 
-  window.lookupGentModalBookings = async function () {
-    var inp = document.getElementById('modalLookupPhone');
-    var resBox = document.getElementById('modalLookupResult');
-    if (!inp || !resBox) return;
+  // 3. UNLIMITED MULTI-SERVICE BOOKING POPUP (INSTANT OPEN, NO SCROLLING)
+  window.openUnlimitedBookingModal = async function () {
+    var old = document.getElementById('gentLuxuryModal');
+    if (old) old.remove();
 
-    var ph = inp.value.replace(/\D/g, '');
-    if (ph.length !== 10) {
-      resBox.innerHTML = '<p style="color:#FCA5A5;font-size:13px;">कृपया सही 10-डिजिट मोबाइल नंबर डालें।</p>';
-      return;
-    }
+    var svcs = await ensureServicesLoaded();
+    if (!selectedDateVal) selectedDateVal = todayIST();
 
-    localStorage.setItem('gent_cust_phone', ph);
-    resBox.innerHTML = '<p style="color:#E8CFA0;font-size:13px;">Searching bookings...</p>';
+    var savedName = localStorage.getItem('gent_cust_name') || '';
+    var savedPhone = localStorage.getItem('gent_cust_phone') || '';
 
-    var client = getClient();
-    if (!client) return;
+    var modal = document.createElement('div');
+    modal.id = 'gentLuxuryModal';
+    modal.style.cssText =
+      'position:fixed;inset:0;z-index:99999;background:rgba(15,10,6,0.88);' +
+      'display:flex;align-items:center;justify-content:center;padding:12px;';
 
-    var sRes = await client.from('services').select('id, name');
-    var svcMap = {};
-    (sRes.data || []).forEach(function (s) { svcMap[s.id] = s.name; });
-
-    var aRes = await client.from('appointments').select('*').eq('customer_phone', ph).order('created_at', { ascending: false });
-    var active = (aRes.data || []).filter(function (a) {
-      return a.status !== 'cancelled' && a.status !== 'completed';
-    });
-
-    if (!active.length) {
-      resBox.innerHTML = '<p style="color:#B8A99A;font-size:13px;">इस नंबर पर अभी कोई एक्टिव बुकिंग नहीं है।</p>';
-      return;
-    }
-
-    resBox.innerHTML = active.map(function (a) {
-      var svc = svcMap[a.service_id] || a.service_name || 'Grooming Session';
-      var dt = String(a.appointment_date || '').slice(0, 10);
-      var tm = formatTime12(a.start_time);
-      return '<div style="background:#2B1B12;border:1px solid #5C4535;border-radius:10px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
-        '<div>' +
-          '<div style="font-size:11px;color:#C5A059;font-weight:700;">' + (a.booking_code || 'CONFIRMED') + '</div>' +
-          '<div style="font-size:14px;font-weight:700;color:#FFF;">' + svc + ' • ₹' + (a.service_price || 0) + '</div>' +
-          '<div style="font-size:12px;color:#D6C7B2;">📅 ' + dt + ' • ⏰ ' + tm + '</div>' +
+    modal.innerHTML =
+      '<div style="width:100%;max-width:540px;background:#FAF7F2;border:2px solid #C5A059;border-radius:18px;overflow:hidden;box-shadow:0 24px 55px rgba(0,0,0,0.65);max-height:90vh;display:flex;flex-direction:column;">' +
+        '<div style="background:#1F130C;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1.5px solid #C5A059;">' +
+          '<div>' +
+            '<div style="font-size:10px;letter-spacing:2.5px;color:#C5A059;font-weight:700;">GENT & CO • INSTANT RESERVATION</div>' +
+            '<h3 style="font-family:Georgia,serif;font-size:20px;color:#FFF;margin:2px 0 0;">Reserve Your Chair</h3>' +
+          '</div>' +
+          '<button type="button" id="closeBookModalBtn" style="background:#2B1B12;color:#C5A059;border:1px solid #5C4535;width:34px;height:34px;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;">✕</button>' +
         '</div>' +
-        '<button type="button" onclick="cancelGuestBookingById(\'' + a.id + '\')" style="background:#991B1B;color:#FFF;border:none;padding:8px 12px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;">Cancel</button>' +
+
+        '<div style="padding:16px 18px;overflow-y:auto;flex:1;color:#1A110B;">' +
+          '<div style="font-size:12px;font-weight:800;letter-spacing:1px;color:#5C4535;text-transform:uppercase;margin-bottom:8px;">1. Select Unlimited Services (जितनी चाहें चुनें)</div>' +
+          '<div id="multiSvcChips" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;"></div>' +
+
+          '<div style="background:#1F130C;color:#F7F3EB;padding:10px 14px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;border:1px solid #C5A059;">' +
+            '<span id="multiSummaryLabel" style="font-size:12px;color:#E8CFA0;">0 Services • 0 mins</span>' +
+            '<strong id="multiSummaryPrice" style="font-family:Georgia,serif;font-size:18px;color:#C5A059;">₹0</strong>' +
+          '</div>' +
+
+          '<div style="font-size:12px;font-weight:800;letter-spacing:1px;color:#5C4535;text-transform:uppercase;margin-bottom:6px;">2. Date & Available Slot</div>' +
+          '<input type="date" id="multiBookDate" min="' + todayIST() + '" value="' + selectedDateVal + '" style="width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid #D6C7B2;background:#FFF;font-size:14px;font-weight:700;margin-bottom:10px;" />' +
+          '<div id="multiSlotsGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:14px;max-height:150px;overflow-y:auto;"></div>' +
+
+          '<div style="font-size:12px;font-weight:800;letter-spacing:1px;color:#5C4535;text-transform:uppercase;margin-bottom:6px;">3. Your Details (Pay Cash / UPI at Studio)</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">' +
+            '<input type="text" id="multiCustName" value="' + savedName + '" placeholder="Your Name" style="padding:10px 12px;border-radius:10px;border:1.5px solid #D6C7B2;background:#FFF;font-size:14px;" />' +
+            '<input type="tel" id="multiCustPhone" maxlength="10" value="' + savedPhone + '" placeholder="10-digit Mobile" style="padding:10px 12px;border-radius:10px;border:1.5px solid #D6C7B2;background:#FFF;font-size:14px;" />' +
+          '</div>' +
+
+          '<div id="multiBookErr" style="color:#B00020;font-size:13px;font-weight:700;margin-bottom:8px;"></div>' +
+          '<button type="button" id="multiConfirmBtn" style="width:100%;background:#1F130C;color:#C5A059;border:1.5px solid #C5A059;padding:14px;border-radius:12px;font-size:14px;font-weight:800;letter-spacing:1.2px;cursor:pointer;">CONFIRM RESERVATION</button>' +
+        '</div>' +
       '</div>';
-    }).join('');
-  };
 
-  function buildGoogleCalendarUrl(dateStr, startTime, serviceName, code) {
-    var cleanDate = String(dateStr || '').replace(/-/g, '');
-    var parts = String(startTime || '12:00').split(':');
-    var hh = parts[0].padStart(2, '0');
-    var mm = parts[1].padStart(2, '0');
-    var endTotal = (parseInt(hh, 10) * 60) + parseInt(mm, 10) + 30;
-    var eH = String(Math.floor(endTotal / 60) % 24).padStart(2, '0');
-    var eM = String(endTotal % 60).padStart(2, '0');
+    document.body.appendChild(modal);
+    document.getElementById('closeBookModalBtn').onclick = function () { modal.remove(); };
+    modal.onclick = function (e) { if (e.target === modal) modal.remove(); };
 
-    var startIso = cleanDate + 'T' + hh + mm + '00';
-    var endIso = cleanDate + 'T' + eH + eM + '00';
-    var title = encodeURIComponent('GENT & CO Grooming (' + serviceName + ')');
-    var details = encodeURIComponent('Booking ID: ' + code + ' | Please arrive 10 minutes early at GENT & CO Men\'s Grooming Studio.');
+    function renderMultiChips() {
+      var grid = document.getElementById('multiSvcChips');
+      var lbl = document.getElementById('multiSummaryLabel');
+      var prc = document.getElementById('multiSummaryPrice');
+      if (!grid) return;
 
-    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + title + '&dates=' + startIso + '/' + endIso + '&details=' + details;
-  }
+      var totPrice = 0;
+      var totMins = 0;
 
-  function scheduleAutoReminder(appt) {
-    if (!appt || !appt.appointment_date || !appt.start_time) return;
-    var dateStr = String(appt.appointment_date).slice(0, 10);
-    var parts = String(appt.start_time).split(':');
-    var slotTime = new Date(dateStr + 'T' + parts[0].padStart(2, '0') + ':' + parts[1].padStart(2, '0') + ':00');
-    var remindAt = slotTime.getTime() - 10 * 60000;
-    var delay = remindAt - Date.now();
-
-    if ('Notification' in window && Notification.permission === 'default') {
-      Notification.requestPermission();
-    }
-
-    if (reminderTimer) clearTimeout(reminderTimer);
-    if (delay > 0 && delay < 86400000) {
-      reminderTimer = setTimeout(function () {
-        var msg = 'GENT & CO Reminder: आपका अपॉइंटमेंट ' + formatTime12(appt.start_time) + ' पर है। कृपया 10 मिनट पहले पहुँचें!';
-        if ('Notification' in window && Notification.permission === 'granted') {
-          new Notification('GENT & CO Appointment Reminder', { body: msg });
+      grid.innerHTML = svcs.map(function (s) {
+        var active = selectedServiceIds.indexOf(String(s.id)) !== -1;
+        if (active) {
+          totPrice += Number(s.price || 0);
+          totMins += Number(s.duration_minutes || 30);
         }
-        alert('🔔 ' + msg);
-      }, delay);
+        return '<div onclick="toggleMultiSvcChip(\'' + s.id + '\')" style="cursor:pointer;padding:10px;border-radius:10px;border:1.5px solid ' + (active ? '#1F130C' : '#D6C7B2') + ';background:' + (active ? '#1F130C' : '#FFF') + ';color:' + (active ? '#F7F3EB' : '#1A110B') + ';">' +
+          '<div style="font-size:13px;font-weight:700;">' + (active ? '✓ ' : '+ ') + s.name + '</div>' +
+          '<div style="font-size:11px;color:' + (active ? '#C5A059' : '#6B5B4E') + ';margin-top:2px;">₹' + s.price + ' • ' + (s.duration_minutes || 30) + 'm</div>' +
+        '</div>';
+      }).join('');
+
+      lbl.textContent = selectedServiceIds.length + ' Service(s) • ' + totMins + ' mins';
+      prc.textContent = '₹' + totPrice;
     }
-  }
 
-  function handleRememberCustomer() {
-    var inputs = document.querySelectorAll('input');
-    for (var i = 0; i < inputs.length; i++) {
-      var inp = inputs[i];
-      if (inp.id === 'modalLookupPhone') continue;
-      var ph = (inp.placeholder || '').toLowerCase();
-      var id = (inp.id || '').toLowerCase();
-      if (inp.type === 'tel' || ph.indexOf('9876') !== -1 || id.indexOf('phone') !== -1) {
-        if (!inp.dataset.remBound) {
-          inp.dataset.remBound = '1';
-          var sp = localStorage.getItem('gent_cust_phone');
-          if (sp && !inp.value) {
-            inp.value = sp;
-            inp.dispatchEvent(new Event('input', { bubbles: true }));
-          }
-          inp.addEventListener('input', function () {
-            if (this.value.trim()) localStorage.setItem('gent_cust_phone', this.value.trim());
-          });
-        }
-      } else if (inp.type === 'text' && (ph.indexOf('name') !== -1 || id.indexOf('name') !== -1)) {
-        if (!inp.dataset.remBound) {
-          inp.dataset.remBound = '1';
-          var sn = localStorage.getItem('gent_cust_name');
-          if (sn && !inp.value) {
-            inp.value = sn;
-            inp.dispatchEvent(new Event('input', { bubbles: true }));
-          }
-          inp.addEventListener('input', function () {
-            if (this.value.trim()) localStorage.setItem('gent_cust_name', this.value.trim());
-          });
-        }
-      }
-    }
-  }
+    window.toggleMultiSvcChip = function (id) {
+      var sid = String(id);
+      var idx = selectedServiceIds.indexOf(sid);
+      if (idx === -1) selectedServiceIds.push(sid);
+      else selectedServiceIds.splice(idx, 1);
+      renderMultiChips();
+      renderMultiSlots();
+    };
 
-  // 4. LUXURY VIP PASS WITH QUEUE AHEAD COUNT + TIME
-  async function enhanceConfirmationBox() {
-    injectHeroMyBookingButton();
-    handleRememberCustomer();
-    if (isRunning) return;
+    async function renderMultiSlots() {
+      var sGrid = document.getElementById('multiSlotsGrid');
+      if (!sGrid) return;
+      var dt = document.getElementById('multiBookDate').value || todayIST();
+      selectedDateVal = dt;
 
-    var btns = document.querySelectorAll('button, a');
-    var waBtn = null;
-    for (var i = 0; i < btns.length; i++) {
-      var txt = (btns[i].textContent || '').toUpperCase();
-      if (txt.indexOf('WHATSAPP') !== -1 && txt.indexOf('CONFIRMATION') !== -1) {
-        waBtn = btns[i];
-        break;
-      }
-    }
-    if (!waBtn) return;
-
-    var match = (document.body.innerText || '').match(/GC-\d+-\d+/);
-    var bookingId = match ? match[0] : 'GC-LIVE';
-
-    var existing = document.getElementById('liveTokenConfirmBox');
-    if (existing && existing.dataset.code === bookingId) return;
-
-    isRunning = true;
-    try {
-      var oldAll = document.querySelectorAll('#liveTokenConfirmBox');
-      for (var k = 0; k < oldAll.length; k++) oldAll[k].remove();
+      var totalDur = 0;
+      selectedServiceIds.forEach(function (id) {
+        var found = svcs.find(function (s) { return String(s.id) === id; });
+        if (found) totalDur += Number(found.duration_minutes || 30);
+      });
+      if (totalDur <= 0) totalDur = 30;
 
       var client = getClient();
-      var slotTime12 = '';
-      var reportTime12 = '';
-      var dateStr = '';
-      var rawTime = '12:00:00';
-      var svcName = 'Grooming';
-      var aheadCount = 0;
-      var waitStatus = 'CONFIRMED SLOT';
-
+      var busy = [];
       if (client) {
-        var aRes = await client.from('appointments').select('*').order('start_time', { ascending: true });
-        var allList = aRes.data || [];
-        var targetAppt = allList.find(function (x) { return x.booking_code === bookingId; });
-
-        if (targetAppt) {
-          if (targetAppt.customer_name) localStorage.setItem('gent_cust_name', targetAppt.customer_name);
-          if (targetAppt.customer_phone && targetAppt.customer_phone !== '0000000000') {
-            localStorage.setItem('gent_cust_phone', targetAppt.customer_phone);
+        var aRes = await client.from('appointments').select('start_time, end_time, status').eq('appointment_date', dt);
+        (aRes.data || []).forEach(function (a) {
+          if (a.status !== 'cancelled') {
+            busy.push({ s: timeToMins(a.start_time), e: timeToMins(a.end_time) });
           }
+        });
+      }
 
-          scheduleAutoReminder(targetAppt);
+      var now = new Date();
+      var nowMins = now.getHours() * 60 + now.getMinutes();
+      var isToday = (dt === todayIST());
+      var slotsHtml = '';
 
-          dateStr = String(targetAppt.appointment_date || '').slice(0, 10);
-          rawTime = targetAppt.start_time || '12:00:00';
-          svcName = targetAppt.service_name || 'Grooming';
-          slotTime12 = formatTime12(rawTime);
-          reportTime12 = formatReportTime12(rawTime);
-
-          // Count how many active customers are scheduled BEFORE this customer's slot today
-          var now = new Date();
-          var nowMins = now.getHours() * 60 + now.getMinutes();
-          var targetMins = timeToMins(rawTime);
-          var todayStr = now.toISOString().slice(0, 10);
-
-          for (var j = 0; j < allList.length; j++) {
-            var item = allList[j];
-            if (String(item.appointment_date || '').slice(0, 10) !== dateStr) continue;
-            if (item.booking_code === bookingId) continue;
-            if (item.status === 'cancelled' || item.status === 'completed') continue;
-
-            var itemMins = timeToMins(item.start_time);
-            // Only count active slots that are before this customer's slot (and not already passed earlier today)
-            if (itemMins < targetMins) {
-              if (dateStr !== todayStr || itemMins >= nowMins - 30) {
-                aheadCount++;
-              }
-            }
+      for (var m = 7 * 60; m + totalDur <= 20 * 60; m += 15) {
+        if (isToday && m <= nowMins + 10) continue;
+        var overlap = false;
+        for (var b = 0; b < busy.length; b++) {
+          if (m < busy[b].e && (m + totalDur) > busy[b].s) {
+            overlap = true;
+            break;
           }
-
-          var slotParts = String(rawTime).split(':');
-          var timeLeftText = '';
-          if (dateStr && slotParts.length >= 2) {
-            var slotDateObj = new Date(dateStr + 'T' + slotParts[0].padStart(2, '0') + ':' + slotParts[1].padStart(2, '0') + ':00');
-            var diffMins = Math.round((slotDateObj.getTime() - Date.now()) / 60000);
-            if (diffMins > 0 && diffMins < 60) timeLeftText = ' • IN ' + diffMins + ' MIN';
-            else if (diffMins >= 60 && diffMins < 1440) {
-              timeLeftText = ' • ' + Math.floor(diffMins / 60) + ' HR ' + (diffMins % 60) + ' MIN LEFT';
-            }
-          }
-
-          waitStatus = (aheadCount === 0)
-            ? '0 PEOPLE AHEAD • NEXT ON CHAIR' + timeLeftText
-            : aheadCount + (aheadCount === 1 ? ' PERSON AHEAD' : ' PEOPLE AHEAD') + timeLeftText;
         }
+        if (overlap) continue;
+
+        var t24 = minsToTime24(m);
+        var isSel = (selectedTime24 === t24);
+        slotsHtml += '<button type="button" onclick="pickMultiSlot(\'' + t24 + '\')" style="padding:8px 4px;border-radius:8px;border:1.5px solid ' + (isSel ? '#C5A059' : '#D6C7B2') + ';background:' + (isSel ? '#1F130C' : '#FFF') + ';color:' + (isSel ? '#C5A059' : '#1A110B') + ';font-size:12px;font-weight:700;cursor:pointer;">' + formatTime12(t24) + '</button>';
       }
 
-      if (!slotTime12) {
-        var timeMatch = (document.body.innerText || '').match(/at\s+(\d{1,2}:\d{2}\s*[AP]M)/i);
-        slotTime12 = timeMatch ? timeMatch[1].toUpperCase() : 'CONFIRMED';
-      }
-
-      var gCalUrl = buildGoogleCalendarUrl(dateStr, rawTime, svcName, bookingId);
-      var queueHindi = aheadCount === 0
-        ? 'आपसे पहले कोई नहीं है — आपका नंबर सीधा लगेगा!'
-        : 'आपसे पहले <strong>' + aheadCount + ' लोगों</strong> का नंबर है। कृपया <strong>' + (reportTime12 || slotTime12) + '</strong> तक पहुँचें।';
-
-      var box = document.createElement('div');
-      box.id = 'liveTokenConfirmBox';
-      box.dataset.code = bookingId;
-      box.style.cssText =
-        'margin:18px 0;padding:18px 20px;border-radius:14px;' +
-        'background:linear-gradient(135deg,#1F130C 0%,#120B07 100%);' +
-        'border:1.5px solid #C5A059;box-shadow:0 12px 28px rgba(26,17,11,0.28);' +
-        'color:#F7F3EB;text-align:left;';
-
-      box.innerHTML =
-        '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(197,160,89,0.28);padding-bottom:12px;margin-bottom:12px;gap:10px;">' +
-          '<div>' +
-            '<div style="font-size:10px;letter-spacing:2.5px;color:#C5A059;font-weight:700;text-transform:uppercase;">GENT & CO • VIP RESERVATION PASS</div>' +
-            '<div style="font-size:13px;color:#D6C7B2;margin-top:3px;">Your Appointment Time' + (dateStr ? ' (' + dateStr + ')' : '') + '</div>' +
-          '</div>' +
-          '<div style="background:linear-gradient(135deg,#E8CFA0,#C5A059);color:#1A110B;font-family:Georgia,serif;font-size:19px;font-weight:800;padding:6px 14px;border-radius:10px;white-space:nowrap;">' +
-            slotTime12 +
-          '</div>' +
-        '</div>' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">' +
-          '<span style="font-size:11px;letter-spacing:1px;color:#B8A99A;text-transform:uppercase;">Live Queue</span>' +
-          '<span style="font-size:12px;font-weight:700;color:#6EE7B7;">● ' + waitStatus + '</span>' +
-        '</div>' +
-        '<div style="background:rgba(197,160,89,0.12);border:1px solid rgba(197,160,89,0.35);border-radius:8px;padding:9px 12px;display:flex;align-items:center;gap:8px;margin-bottom:12px;">' +
-          '<span style="font-size:15px;">👥</span>' +
-          '<span style="font-size:12px;color:#E8CFA0;line-height:1.4;">' + queueHindi + '</span>' +
-        '</div>' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
-          '<a href="' + gCalUrl + '" target="_blank" style="background:rgba(197,160,89,0.22);border:1px solid #C5A059;color:#E8CFA0;padding:7px 12px;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;display:inline-block;">📅 Set Google Calendar Alarm</a>' +
-          '<button type="button" onclick="cancelGuestBookingByCode(\'' + bookingId + '\')" style="background:transparent;border:1px solid rgba(248,113,113,0.5);color:#FCA5A5;padding:7px 12px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">✕ Cancel Booking</button>' +
-        '</div>';
-
-      var btnRow = waBtn.parentElement;
-      if (btnRow && btnRow.parentElement) {
-        btnRow.parentElement.insertBefore(box, btnRow);
-      }
-    } finally {
-      isRunning = false;
+      sGrid.innerHTML = slotsHtml || '<div style="grid-column:1/-1;color:#991B1B;font-size:12px;font-weight:700;">No free slots for selected duration on this date.</div>';
     }
-  }
 
-  window.cancelGuestBookingByCode = async function (code) {
-    if (!confirm('क्या आप वाकई अपनी यह बुकिंग (' + code + ') कैंसिल करना चाहते हैं?')) return;
-    var client = getClient();
-    if (!client) return;
-    var res = await client.from('appointments').update({ status: 'cancelled' }).eq('booking_code', code);
-    if (res.error) return alert('Error: ' + res.error.message);
-    alert('✓ आपकी बुकिंग कैंसिल हो गई है और स्लॉट खाली कर दिया गया है।');
-    window.location.reload();
+    window.pickMultiSlot = function (t24) {
+      selectedTime24 = t24;
+      renderMultiSlots();
+    };
+
+    document.getElementById('multiBookDate').onchange = function () {
+      selectedTime24 = '';
+      renderMultiSlots();
+    };
+
+    document.getElementById('multiConfirmBtn').onclick = async function () {
+      var errEl = document.getElementById('multiBookErr');
+      var btn = document.getElementById('multiConfirmBtn');
+      var name = document.getElementById('multiCustName').value.trim();
+      var phone = document.getElementById('multiCustPhone').value.replace(/\D/g, '');
+      var dt = document.getElementById('multiBookDate').value;
+
+      if (!selectedServiceIds.length) {
+        errEl.textContent = 'कृपया कम से कम 1 सर्विस चुनें।';
+        return;
+      }
+      if (!selectedTime24) {
+        errEl.textContent = 'कृपया एक खाली टाइम स्लॉट चुनें।';
+        return;
+      }
+      if (!name || phone.length !== 10) {
+        errEl.textContent = 'कृपया अपना नाम और सही 10-डिजिट मोबाइल नंबर डालें।';
+        return;
+      }
+
+      localStorage.setItem('gent_cust_name', name);
+      localStorage.setItem('gent_cust_phone', phone);
+      errEl.textContent = '';
+      btn.textContent = 'CONFIRMING...';
+
+      var chosen = selectedServiceIds.map(function (id) {
+        return svcs.find(function (s) { return String(s.id) === id; });
+      }).filter(Boolean);
+
+      var combinedNames = chosen.map(function (s) { return s.name; }).join(' + ');
+      var totalPrice = chosen.reduce(function (sum, s) { return sum + Number(s.price || 0); }, 0);
+      var totalDur = chosen.reduce(function (sum, s) { return sum + Number(s.duration_minutes || 30); }, 0);
+      var startMins = timeToMins(selectedTime24);
+      var end24 = minsToTime24(startMins + totalDur);
+      var code = 'GC-' + dt.replace(/-/g, '').slice(2) + '-' + Math.floor(1000 + Math.random() * 9000);
+
+      var client = getClient();
+      var cid = null;
+      var ex = await client.from('customers').select('id').eq('phone', phone).limit(1);
+      if (ex.data && ex.data.length) cid = ex.data[0].id;
+      else {
+        var ins = await client.from('customers').insert([{ full_name: name, phone: phone }]).select('id').single();
+        if (ins.error) ins = await client.from('customers').insert([{ name: name, phone: phone }]).select('id').single();
+        if (ins.data) cid = ins.data.id;
+      }
+
+      var res = await client.from('appointments').insert([{
+        customer_id: cid,
+        customer_name: name,
+        customer_phone: phone,
+        service_id: chosen[0].id,
+        service_name: combinedNames,
+        notes: chosen.length > 1 ? ('Multi-Service: ' + combinedNames) : '',
+        appointment_date: dt,
+        start_time: selectedTime24 + ':00',
+        end_time: end24 + ':00',
+        service_price: totalPrice,
+        duration_minutes: totalDur,
+        status: 'confirmed',
+        payment_status: 'unpaid',
+        booking_code: code
+      }]).select('*').single();
+
+      btn.textContent = 'CONFIRM RESERVATION';
+      if (res.error) {
+        errEl.textContent = 'Error: ' + res.error.message;
+        return;
+      }
+
+      modal.remove();
+      showInstantVipConfirmationModal(res.data || {
+        booking_code: code,
+        customer_name: name,
+        customer_phone: phone,
+        service_name: combinedNames,
+        appointment_date: dt,
+        start_time: selectedTime24 + ':00',
+        service_price: totalPrice
+      });
+    };
+
+    renderMultiChips();
+    renderMultiSlots();
   };
 
-  window.cancelGuestBookingById = async function (id) {
-    if (!confirm('क्या आप वाकई अपनी यह बुकिंग कैंसिल करना चाहते हैं?')) return;
-    var client = getClient();
-    if (!client) return;
-    var res = await client.from('appointments').update({ status: 'cancelled' }).eq('id', id);
-    if (res.error) return alert('Error: ' + res.error.message);
-    alert('✓ आपकी बुकिंग कैंसिल हो गई है।');
-    window.lookupGentModalBookings();
-  };
+  // 4. INSTANT VIP CONFIRMATION POPUP FOR MULTI-SERVICE BOOKING
+  async function showInstantVipConfirmationModal(appt) {
+    scheduleAutoReminder(appt);
 
-  setInterval(enhanceConfirmationBox, 900);
-})();
-    
+    var old = documen
