@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GENT & CO — Men's Grooming Studio</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/js/config.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #FAF7F2; color: #1A110B; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    header { background: #FAF7F2; padding: 16px 22px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(26,17,11,0.1); position: sticky; top: 0; z-index: 100; }
+    .logo h1 { font-family: Georgia, serif; font-size: 22px; letter-spacing: 3px; color: #1A110B; }
+    .logo p { font-size: 9px; letter-spacing: 2px; color: #8C6D3F; margin-top: 2px; }
+    .hero { background: #1F130C; color: #F7F3EB; padding: 48px 22px; }
+    .eyebrow { font-size: 11px; letter-spacing: 2.5px; color: #C5A059; font-weight: 700; margin-bottom: 14px; }
+    .hero h2 { font-family: Georgia, serif; font-size: 38px; line-height: 1.15; font-weight: 400; margin-bottom: 16px; }
+    .hero p.sub { font-size: 15px; line-height: 1.65; color: #D6C9BC; max-width: 540px; margin-bottom: 28px; }
+    .cta-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 34px; }
+    .btn-gold { background: #C5A059; color: #1A110B; border: none; padding: 15px 24px; border-radius: 10px; font-size: 12px; font-weight: 800; letter-spacing: 1.2px; cursor: pointer; }
+    .btn-outline { background: transparent; color: #F7F3EB; border: 1.5px solid rgba(197,160,89,0.55); padding: 15px 24px; border-radius: 10px; font-size: 12px; font-weight: 700; letter-spacing: 1.2px; cursor: pointer; }
+    .etiquette { background: rgba(255,255,255,0.03); border: 1px solid rgba(197,160,89,0.28); border-radius: 16px; padding: 22px; max-width: 560px; }
+    .etiquette h3 { font-family: Georgia, serif; font-size: 20px; color: #C5A059; font-weight: 400; margin-bottom: 14px; }
+    .et-row { display: flex; justify-content: space-between; padding: 11px 0; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 13px; }
+    .et-row:last-child { border-bottom: none; }
+    .et-row span { color: #B8A99A; }
+    .section { padding: 42px 22px; max-width: 820px; margin: 0 auto; }
+    .sec-tag { text-align: center; font-size: 11px; letter-spacing: 2.5px; color: #8C6D3F; font-weight: 800; margin-bottom: 8px; }
+    .sec-title { text-align: center; font-family: Georgia, serif; font-size: 28px; font-weight: 400; margin-bottom: 24px; }
+    .menu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .m-card { background: #FFF; border: 1px solid rgba(26,17,11,0.12); border-radius: 14px; padding: 18px; display: flex; justify-content: space-between; align-items: center; }
+    .m-card h4 { font-size: 16px; margin-bottom: 4px; }
+    .m-card small { color: #6E5D4F; font-size: 12px; }
+    .m-card strong { font-size: 18px; color: #8C6D3F; }
+    footer { background: #1F130C; color: #B8A99A; text-align: center; padding: 24px; font-size: 12px; margin-top: 30px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">
+      <h1>GENT & CO</h1>
+      <p>MEN'S GROOMING STUDIO</p>
+    </div>
+    <a href="token.html" style="font-size:11px;font-weight:700;letter-spacing:1px;color:#8C6D3F;text-decoration:none;border:1px solid #C5A059;padding:6px 12px;border-radius:8px;">LIVE TV</a>
+  </header>
+
+  <section class="hero">
+    <div class="eyebrow">BESPOKE MEN'S GROOMING</div>
+    <h2>Modern Grooming. Timeless Style.</h2>
+    <p class="sub">An unhurried, one-on-one grooming sanctuary crafted for the modern gentleman. Precision haircuts, straight-razor beard artistry, and restorative scalp rituals.</p>
+    <div class="cta-row">
+      <button type="button" class="btn-gold">RESERVE YOUR CHAIR</button>
+      <button type="button" class="btn-outline">EXPLORE MENU</button>
+    </div>
+
+    <div class="etiquette">
+      <h3>Studio Hours & Etiquette</h3>
+      <div class="et-row"><span>Hours</span><strong>7:00 AM – 8:00 PM</strong></div>
+      <div class="et-row"><span>Weekly Holiday</span><strong>Saturday (Closed)</strong></div>
+      <div class="et-row"><span>Format</span><strong>Private 1-on-1 Chair</strong></div>
+      <div class="et-row"><span>Booking Interval</span><strong>15 Mins</strong></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="sec-tag">CURATED MENU</div>
+    <h3 class="sec-title">Signature Services & Rates</h3>
+    <div class="menu-grid" id="homeMenuGrid"></div>
+  </section>
+
+  <footer>
+    GENT & CO • Private 1-on-1 Men's Grooming Studio
+  </footer>
+
+  <script>
+    (async function () {
+      var db = window.supabaseClient;
+      if (!db) return;
+      var r = await db.from('services').select('*').order('created_at', { ascending: true });
+      var list = (r.data || []).filter(function (s) { return s.is_active !== false; });
+      document.getElementById('homeMenuGrid').innerHTML = list.map(function (s) {
+        return '<div class="m-card"><div><h4>' + s.name + '</h4><small>' + (s.duration_minutes || 30) + ' Mins • Pay at Studio</small></div><strong>₹' + s.price + '</strong></div>';
+      }).join('');
+    })();
+  </script>
+  <script src="assets/js/booking-token.js?v=15"></script>
+</body>
+</html>
+
