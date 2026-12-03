@@ -59,24 +59,38 @@
     return { disp: disp, spoken: spoken };
   }
 
-   function injectVoiceBanner() {
+    function injectVoiceBanner() {
     if (document.getElementById('voiceAssistBar')) return;
+    var studioPhone = '916353088311'; // Apna studio WhatsApp/Call number yahan rakhein
+    var shareMsg = 'GENT & CO માં ઘરે બેઠા બુકિંગ કરવા નીચેની લિંક દબાવો:\n👉 https://gent-co.vercel.app';
+
     var bar = document.createElement('div');
     bar.id = 'voiceAssistBar';
-    bar.style.cssText = 'background:#1F130C;border-bottom:2px solid #C5A059;padding:10px 12px;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;position:sticky;top:0;z-index:9998;';
-    var shareMsg = 'GENT & CO માં ઘરે બેઠા બુકિંગ કરવા નીચેની લિંક દબાવો:\n👉 https://gent-co.vercel.app';
+    bar.style.cssText = 'background:#1F130C;border-bottom:2px solid #C5A059;padding:12px;position:sticky;top:0;z-index:9998;font-family:sans-serif;';
     bar.innerHTML =
-      '<button type="button" id="openVoiceBookBtn" style="background:linear-gradient(135deg,#C5A059,#E8CFA0);color:#1A110B;border:none;padding:11px 18px;border-radius:50px;font-size:15px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:8px;">' +
-        '<span style="font-size:19px;">🔊</span>' +
-        '<span>સાંભળીને બુક કરો</span>' +
-      '</button>' +
-      '<a href="https://wa.me/?text=' + encodeURIComponent(shareMsg) + '" target="_blank" style="background:#10B981;color:#052E16;padding:11px 16px;border-radius:50px;font-size:14px;font-weight:900;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">' +
-        '<span>📲</span>' +
-        '<span>લિંક શેર કરો</span>' +
-      '</a>';
+      '<div style="max-width:720px;margin:0 auto;">' +
+        '<div style="display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">' +
+          '<button type="button" id="openVoiceBookBtn" style="background:linear-gradient(135deg,#C5A059,#E8CFA0);color:#1A110B;border:none;padding:11px 18px;border-radius:50px;font-size:15px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:7px;">' +
+            '<span style="font-size:18px;">🔊</span><span>સાંભળીને બુક કરો</span>' +
+          '</button>' +
+          '<a href="tel:+' + studioPhone + '" style="background:#2563EB;color:#FFF;padding:11px 15px;border-radius:50px;font-size:14px;font-weight:900;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">' +
+            '<span>📞</span><span>ફોન કરો</span>' +
+          '</a>' +
+          '<a href="https://wa.me/?text=' + encodeURIComponent(shareMsg) + '" target="_blank" style="background:#10B981;color:#052E16;padding:11px 15px;border-radius:50px;font-size:14px;font-weight:900;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">' +
+            '<span>📲</span><span>લિંક શેર કરો</span>' +
+          '</a>' +
+        '</div>' +
+        '<div style="background:#2B1B12;border:1px solid #5C4535;border-radius:10px;padding:7px 10px;display:flex;justify-content:space-around;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:#E8CFA0;font-weight:700;">' +
+          '<span>પહેલી વાર બુક કરો છો? 👉</span>' +
+          '<span>1️⃣ કામ દબાવો</span>' +
+          '<span>2️⃣ સમય દબાવો</span>' +
+          '<span>3️⃣ નંબર નાખી OK કરો</span>' +
+        '</div>' +
+      '</div>';
     document.body.insertBefore(bar, document.body.firstChild);
     document.getElementById('openVoiceBookBtn').onclick = openVoiceModal;
-   }
+    }
+  
   
 
   async function resolveCustomerId(c, nm, ph) {
