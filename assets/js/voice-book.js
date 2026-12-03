@@ -300,26 +300,33 @@
     injectVoiceBanner();
   }
     function addSlidingHeroBorders() {
-    if (document.getElementById('heroSlideStyle')) return;
-    var st = document.createElement('style');
-    st.id = 'heroSlideStyle';
-    st.textContent =
-      '@property --gent-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }' +
-      '@keyframes gentBorderTrace { 0% { --gent-angle: 0deg; } 100% { --gent-angle: 360deg; } }' +
-      '.gent-border-btn { position: relative !important; border: 2px solid transparent !important; border-radius: 10px !important; background-clip: padding-box, border-box !important; background-origin: padding-box, border-box !important; animation: gentBorderTrace 2.6s linear infinite !important; }' +
-      '.gent-border-gold { background-image: linear-gradient(#C5A059, #C5A059), conic-gradient(from var(--gent-angle), #C5A059 0%, #C5A059 68%, #090604 82%, #090604 92%, #C5A059 100%) !important; }' +
-      '.gent-border-dark { background-image: linear-gradient(#1A110B, #1A110B), conic-gradient(from var(--gent-angle), #3E2C1E 0%, #3E2C1E 65%, #050302 76%, #C5A059 88%, #3E2C1E 100%) !important; }';
-    document.head.appendChild(st);
+    if (!document.getElementById('heroSlideStyle')) {
+      var st = document.createElement('style');
+      st.id = 'heroSlideStyle';
+      st.textContent =
+        '@property --gent-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }' +
+        '@keyframes gentBorderTrace { 0% { --gent-angle: 0deg; } 100% { --gent-angle: 360deg; } }' +
+        '.gent-border-btn { position: relative !important; border: 2px solid transparent !important; border-radius: 10px !important; background-clip: padding-box, border-box !important; background-origin: padding-box, border-box !important; animation: gentBorderTrace 2.6s linear infinite !important; }' +
+        '.gent-border-gold { background-image: linear-gradient(#C5A059, #C5A059), conic-gradient(from var(--gent-angle), #C5A059 0%, #C5A059 68%, #090604 82%, #090604 92%, #C5A059 100%) !important; }' +
+        '.gent-border-dark { background-image: linear-gradient(#1A110B, #1A110B), conic-gradient(from var(--gent-angle), #3E2C1E 0%, #3E2C1E 65%, #050302 76%, #C5A059 88%, #3E2C1E 100%) !important; }';
+      document.head.appendChild(st);
+    }
 
-    var targets = ['reserve your chair', 'explore menu', 'my booking'];
-    document.querySelectorAll('a, button').forEach(function (el) {
-      var txt = String(el.textContent || '').trim().toLowerCase();
-      if (targets.indexOf(txt) !== -1) {
-        el.classList.add('gent-border-btn');
-        if (txt === 'reserve your chair') el.classList.add('gent-border-gold');
-        else el.classList.add('gent-border-dark');
-      }
-    });
+    function applyBorders() {
+      document.querySelectorAll('a, button').forEach(function (el) {
+        if (el.classList.contains('gent-border-btn')) return;
+        var txt = String(el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        if (txt === 'reserve your chair') {
+          el.classList.add('gent-border-btn', 'gent-border-gold');
+        } else if (txt === 'explore menu' || txt.indexOf('my booking') !== -1) {
+          el.classList.add('gent-border-btn', 'gent-border-dark');
+        }
+      });
+    }
+
+    applyBorders();
+    setTimeout(applyBorders, 600);
+    setTimeout(applyBorders, 1500);
   }
 
   if (document.readyState === 'loading') {
