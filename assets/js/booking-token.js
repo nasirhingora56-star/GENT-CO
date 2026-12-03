@@ -35,7 +35,8 @@
     var btns = document.querySelectorAll('button, a');
     var waBtn = null;
     for (var i = 0; i < btns.length; i++) {
-      if (btns[i].textContent.indexOf('SEND CONFIRMATION ON WHATSAPP') !== -1) {
+      var txt = (btns[i].textContent || '').toUpperCase();
+      if (txt.indexOf('WHATSAPP') !== -1 && txt.indexOf('CONFIRMATION') !== -1) {
         waBtn = btns[i];
         break;
       }
@@ -109,4 +110,4 @@
 
   setInterval(enhanceConfirmationBox, 800);
 })();
-
+      
