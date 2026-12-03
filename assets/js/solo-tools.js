@@ -190,7 +190,8 @@
       groupedList = Object.keys(map).map(function (k) { return map[k]; });
 
       box.innerHTML = groupedList.map(function (g, idx) {
-        var waMsg = 'Namaste ' + g.name + ', GENT & CO ma tamaru kul ₹' + g.totalDue + ' (' + g.details.join(', ') + ') baki che. • તમારું કુલ ₹' + g.totalDue + ' બાકી છે.';
+       var waMsg = 'Hello ' + g.name + ', GENT & CO ma tamaru kul ₹' + g.totalDue + ' (' + g.details.join(', ') + ') baki che. • તમારું કુલ ₹' + g.totalDue + ' બાકી છે.';
+        
         var waLink = g.phone
           ? '<a href="https://wa.me/91' + g.phone + '?text=' + encodeURIComponent(waMsg) + '" target="_blank" style="background:#10B981;color:#06281E;padding:7px 10px;border-radius:6px;font-size:11px;font-weight:800;text-decoration:none;">WhatsApp</a>'
           : '';
