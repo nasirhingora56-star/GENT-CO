@@ -109,3 +109,4 @@
 
   setInterval(enhanceConfirmationBox, 800);
 })();
+
