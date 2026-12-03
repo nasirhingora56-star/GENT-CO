@@ -497,7 +497,24 @@
 
     loadBoard();
     setInterval(loadBoard, 5000);
-  </script>
+ <script>
+setInterval(async function () {
+  if (typeof sb === 'undefined') return;
+  var now = new Date();
+  var nowM = now.getHours() * 60 + now.getMinutes();
+  var dt = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+  var r = await sb.from('appointments').select('id,end_time,status').eq('appointment_date', dt).eq('status', 'confirmed');
+  var expiredIds = (r.data || []).filter(function (a) {
+    var p = String(a.end_time || '0:0').split(':');
+    var endM = (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0);
+    return endM > 0 && endM < nowM;
+  }).map(function (a) { return a.id; });
+  if (expiredIds.length) {
+    await sb.from('appointments').update({ status: 'completed' }).in('id', expiredIds);
+  }
+}, 5000);
+</script>
+</script>
 </body>
 </html>
 
