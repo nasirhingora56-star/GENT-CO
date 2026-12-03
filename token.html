@@ -357,6 +357,56 @@
     loadMenu();
     syncLiveDisplay();
     setInterval(syncLiveDisplay, 5000);
+    <script src="assets/js/config.js"></script>
+<script>
+setTimeout(async function () {
+  var u = window.SUPABASE_URL || (typeof supabaseUrl !== 'undefined' ? supabaseUrl : '');
+  var k = window.SUPABASE_ANON_KEY || (typeof supabaseKey !== 'undefined' ? supabaseKey : '');
+  if (!u || !k) return;
+  async function loadTV() {
+    var dt = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+    var nowM = new Date().getHours() * 60 + new Date().getMinutes();
+    var r = await fetch(u + '/rest/v1/appointments?select=*&appointment_date=eq.' + dt + '&order=start_time.asc', {
+      headers: { apikey: k, Authorization: 'Bearer ' + k }
+    });
+    var list = (await r.json()).filter(function (a) { return a.status !== 'cancelled'; });
+    document.getElementById('statTotal').textContent = list.length;
+    var up = [];
+    list.forEach(function (a, i) {
+      a._no = i + 1;
+      var p = String(a.end_time || a.start_time || '0:0').split(':');
+      var endM = (+p[0]) * 60 + (+p[1]);
+      if (a.status !== 'completed' && endM > nowM) up.push(a);
+    });
+    if (!up.length) {
+      document.getElementById('nowToken').textContent = '#OPEN';
+      document.getElementById('nowName').textContent = 'Chair Available Now';
+      document.getElementById('statWaiting').textContent = '0';
+      document.getElementById('queueBadge').textContent = '0 Waiting';
+      document.getElementById('queueList').innerHTML = '<p style="color:#B8A99A;font-size:13px;">अभी कोई वेटिंग नहीं है।</p>';
+      return;
+    }
+    var cur = up[0], wait = up.slice(1);
+    document.getElementById('nowToken').textContent = '#' + cur._no;
+    document.getElementById('nowName').textContent = cur.customer_name || 'Guest';
+    document.getElementById('nowSvc').textContent = (cur.service_name || 'Grooming') + ' • ' + String(cur.start_time).slice(0, 5);
+    document.getElementById('statWaiting').textContent = wait.length;
+    document.getElementById('queueBadge').textContent = wait.length + ' Waiting';
+    document.getElementById('queueList').innerHTML = wait.map(function (w) {
+      return '<div class="q-item"><div class="q-left"><div class="q-num">#' + w._no + '</div><div><div class="q-name">' + w.customer_name + '</div><div class="q-svc">' + (w.service_name || '') + '</div></div></div><div class="q-right"><div class="q-time">' + String(w.start_time).slice(0, 5) + '</div></div></div>';
+    }).join('') || '<p style="color:#B8A99A;font-size:13px;">अगला स्लॉट खाली है।</p>';
+
+    var sr = await fetch(u + '/rest/v1/services?select=*&order=created_at.asc', { headers: { apikey: k, Authorization: 'Bearer ' + k } });
+    var svcs = (await sr.json()).filter(function (s) { return s.is_active !== false; });
+    document.getElementById('tvMenuGrid').innerHTML = svcs.map(function (s) {
+      return '<div class="menu-pill"><span>' + s.name + '</span><strong>₹' + s.price + '</strong></div>';
+    }).join('');
+  }
+  loadTV();
+  setInterval(loadTV, 5000);
+}, 500);
+</script>
+  
   </script>
 </body>
 </html>
