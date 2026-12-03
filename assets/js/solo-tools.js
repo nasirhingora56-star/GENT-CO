@@ -83,8 +83,9 @@
           '<div style="display:grid;grid-template-columns:1.4fr 1fr auto;gap:8px;">' +
             '<input id="bkNote" placeholder="Service / Note (e.g. Haircut)" style="padding:10px;border-radius:8px;border:1px solid #5C4535;background:#1F130C;color:#FFF;" />' +
             '<input id="bkAmt" type="number" placeholder="Baki ₹" style="padding:10px;border-radius:8px;border:1px solid #5C4535;background:#1F130C;color:#FFF;" />' +
-            '<button id="bkAddBtn" style="background:#C5A059;color:#1A110B;border:none;padding:10px 16px;border-radius:8px;font-weight:800;cursor:pointer;">SAVE</button>' +
+            '<button type="button" id="bkAddBtn" style="background:#C5A059;color:#1A110B;border:none;padding:10px 16px;border-radius:8px;font-weight:800;cursor:pointer;">SAVE</button>' +
           '</div>' +
+          '<div id="bkErr" style="color:#FCA5A5;font-size:12px;font-weight:700;margin-top:6px;"></div>' +
         '</div>' +
         '<div id="bakiList" style="overflow-y:auto;flex:1;">Loading...</div>' +
       '</div>';
@@ -92,33 +93,54 @@
     document.getElementById('bClose').onclick = function () { m.remove(); };
 
     document.getElementById('bkAddBtn').onclick = async function () {
+      var errBox = document.getElementById('bkErr');
+      errBox.textContent = '';
       var nm = document.getElementById('bkName').value.trim();
       var ph = document.getElementById('bkPhone').value.replace(/\D/g, '');
       var nt = document.getElementById('bkNote').value.trim() || 'Grooming Baki';
       var amt = Number(document.getElementById('bkAmt').value || 0);
-      if (!nm || amt <= 0) { alert('Enter customer name and baki amount.'); return; }
-      var usePh = (ph.length === 10) ? ph : ('90000' + Math.floor(10000 + Math.random() * 89999));
+      if (!nm || amt <= 0) { errBox.textContent = 'Please enter customer name and Baki amount.'; return; }
 
-      var ex = await c.from('customers').select('id').eq('phone', usePh).limit(1);
-      var cid = (ex.data && ex.data.length) ? ex.data[0].id : null;
-      if (!cid) {
-        var ins = await c.from('customers').insert([{ full_name: nm, phone: usePh }]).select('id').single();
-        if (ins.error) ins = await c.from('customers').insert([{ name: nm, phone: usePh }]).select('id').single();
-        if (ins.data) cid = ins.data.id;
+      var btn = document.getElementById('bkAddBtn');
+      btn.textContent = '...'; btn.disabled = true;
+
+      try {
+        var usePh = (ph.length === 10) ? ph : ('90000' + Math.floor(10000 + Math.random() * 89999));
+
+        var ex = await c.from('customers').select('id').eq('phone', usePh).limit(1);
+        var cid = (ex.data && ex.data.length) ? ex.data[0].id : null;
+        if (!cid) {
+          var ins = await c.from('customers').insert([{ full_name: nm, phone: usePh }]).select('id').single();
+          if (ins.error) ins = await c.from('customers').insert([{ name: nm, phone: usePh }]).select('id').single();
+          if (ins.data) cid = ins.data.id;
+        }
+
+        var sRes = await c.from('services').select('id').limit(1);
+        var defaultSvcId = (sRes.data && sRes.data.length) ? sRes.data[0].id : null;
+
+        var dt = OakUtils.getISTTodayString();
+        var payload = {
+          customer_id: cid, customer_name: nm, customer_phone: usePh,
+          service_name: nt, appointment_date: dt, start_time: '12:00:00', end_time: '12:15:00',
+          service_price: amt, paid_amount: 0, duration_minutes: 15,
+          status: 'completed', payment_status: 'baki', booking_code: 'BK-' + Math.floor(1000 + Math.random() * 9000)
+        };
+        if (defaultSvcId) payload.service_id = defaultSvcId;
+
+        var res = await c.from('appointments').insert([payload]);
+        if (res.error) {
+          errBox.textContent = 'Error: ' + res.error.message;
+        } else {
+          document.getElementById('bkName').value = '';
+          document.getElementById('bkPhone').value = '';
+          document.getElementById('bkNote').value = '';
+          document.getElementById('bkAmt').value = '';
+          await renderBakiRows();
+          await refreshTopStatus();
+        }
+      } finally {
+        btn.textContent = 'SAVE'; btn.disabled = false;
       }
-      var dt = OakUtils.getISTTodayString();
-      await c.from('appointments').insert([{
-        customer_id: cid, customer_name: nm, customer_phone: usePh,
-        service_name: nt, appointment_date: dt, start_time: '12:00:00', end_time: '12:15:00',
-        service_price: amt, paid_amount: 0, duration_minutes: 15,
-        status: 'completed', payment_status: 'baki', booking_code: 'BK-' + Math.floor(1000 + Math.random() * 9000)
-      }]);
-      document.getElementById('bkName').value = '';
-      document.getElementById('bkPhone').value = '';
-      document.getElementById('bkNote').value = '';
-      document.getElementById('bkAmt').value = '';
-      renderBakiRows();
-      refreshTopStatus();
     };
 
     async function renderBakiRows() {
@@ -260,4 +282,4 @@
   setInterval(refreshTopStatus, 5000);
   setTimeout(refreshTopStatus, 600);
 })();
-        
+                                       
