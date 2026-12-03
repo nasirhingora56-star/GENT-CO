@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GENT & CO — Live Token & Promo Display</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -13,10 +12,10 @@
     .brand h1 { font-family: Georgia, serif; font-size: 24px; letter-spacing: 3px; color: #F7F3EB; }
     .brand p { font-size: 10px; letter-spacing: 2px; color: #C5A059; margin-top: 2px; }
     .clock { text-align: right; }
-    .clock .time { font-size: 20px; font-weight: 800; }
+    .clock .time { font-size: 21px; font-weight: 800; color: #F7F3EB; }
     .clock .date { font-size: 11px; color: #B8A99A; }
-    .hero { background: linear-gradient(135deg,#24160E,#170E09); border: 1.5px solid #C5A059; border-radius: 18px; padding: 20px; text-align: center; margin-bottom: 16px; }
-    .pill { display: inline-block; background: rgba(16,185,129,0.15); border: 1px solid #10B981; color: #6EE7B7; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 800; margin-bottom: 8px; }
+    .hero { background: linear-gradient(135deg,#24160E,#170E09); border: 1.5px solid #C5A059; border-radius: 18px; padding: 20px; text-align: center; margin-bottom: 16px; box-shadow: 0 12px 28px rgba(0,0,0,0.45); }
+    .pill { display: inline-block; background: rgba(16,185,129,0.15); border: 1px solid #10B981; color: #6EE7B7; padding: 4px 14px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 1px; margin-bottom: 8px; }
     .tok { font-family: Georgia, serif; font-size: 62px; font-weight: 800; color: #C5A059; line-height: 1; }
     .gname { font-size: 25px; font-weight: 700; color: #FFF; margin-top: 6px; }
     .gsvc { display: inline-block; margin-top: 8px; background: rgba(197,160,89,0.14); border: 1px solid rgba(197,160,89,0.35); color: #E8CFA0; padding: 5px 14px; border-radius: 8px; font-size: 13px; }
@@ -24,26 +23,31 @@
     .stats small { display: block; font-size: 11px; color: #B8A99A; }
     .stats strong { display: block; font-size: 19px; color: #E8CFA0; }
     .card { background: #1F130C; border: 1px solid rgba(197,160,89,0.35); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
-    .chead { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 12px; color: #C5A059; font-weight: 800; }
+    .chead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 12px; color: #C5A059; font-weight: 800; letter-spacing: 1px; }
     .qitem { background: #2B1B12; border-left: 4px solid #C5A059; border-radius: 10px; padding: 11px 14px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
-    .mgrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(160px,1fr)); gap: 8px; margin-top: 10px; }
+    .slide { display: none; }
+    .slide.active { display: block; }
+    .tag { display: inline-block; background: #C5A059; color: #120B07; font-size: 10px; font-weight: 800; padding: 4px 10px; border-radius: 6px; margin-bottom: 8px; }
+    .mgrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(155px,1fr)); gap: 8px; margin-top: 10px; }
     .mpill { background: #2B1B12; border: 1px solid rgba(197,160,89,0.3); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; font-size: 13px; }
     .mpill strong { color: #C5A059; }
+    .pgrid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-top: 10px; }
+    .pbox { background: #2B1B12; border: 1px solid rgba(197,160,89,0.3); border-radius: 10px; padding: 10px; text-align: center; font-size: 12px; }
     .qr { background: #1F130C; border: 1px solid rgba(197,160,89,0.35); border-radius: 16px; padding: 14px; display: flex; align-items: center; gap: 14px; }
     .qr img { width: 72px; height: 72px; background: #FFF; padding: 4px; border-radius: 8px; }
   </style>
 </head>
 <body>
   <div class="topbar">
-    <div class="brand"><h1>GENT & CO</h1><p>MEN'S GROOMING STUDIO • LIVE TOKEN DISPLAY</p></div>
+    <div class="brand"><h1>GENT & CO</h1><p>MEN'S GROOMING STUDIO • LIVE TOKEN & PROMO DISPLAY</p></div>
     <div class="clock"><div class="time" id="clk">--:--</div><div class="date" id="dt"></div></div>
   </div>
 
   <div class="hero">
     <div class="pill">● अभी कुर्सी पर / NOW SERVING</div>
     <div class="tok" id="nowT">#OPEN</div>
-    <div class="gname" id="nowN">Chair Ready</div>
-    <div class="gsvc" id="nowS">Scan QR Below to Book</div>
+    <div class="gname" id="nowN">Chair Available Now</div>
+    <div class="gsvc" id="nowS">Scan QR Below to Book Instant Slot</div>
     <div class="stats">
       <div><small>आज के कुल टोकन</small><strong id="sTot">0</strong></div>
       <div><small>लाइन में वेटिंग</small><strong id="sWait">0</strong></div>
@@ -53,24 +57,51 @@
 
   <div class="card">
     <div class="chead"><span>अगला नंबर / NEXT IN QUEUE</span><span id="qBadge">0 Waiting</span></div>
-    <div id="qList"><p style="color:#B8A99A;font-size:13px;">अभी कोई वेटिंग नहीं है।</p></div>
+    <div id="qList"><p style="color:#B8A99A;font-size:13px;">अभी कोई वेटिंग नहीं है — सीधा नंबर लगेगा।</p></div>
   </div>
 
   <div class="card">
-    <div class="chead"><span>OUR SERVICES • रेट कार्ड</span></div>
-    <div class="mgrid" id="mGrid"></div>
+    <div class="slide active" id="sl0">
+      <span class="tag">OUR SERVICES • रेट कार्ड</span>
+      <h2 style="font-family:Georgia,serif;font-size:19px;">✂️ Signature Grooming & Packages</h2>
+      <div class="mgrid" id="mGrid"><div class="mpill"><span>Loading menu...</span></div></div>
+    </div>
+    <div class="slide" id="sl1">
+      <span class="tag">HOW TO BOOK • गाइड</span>
+      <h2 style="font-family:Georgia,serif;font-size:19px;">📱 बिना लाइन में लगे सीट बुक करें</h2>
+      <div class="pgrid">
+        <div class="pbox"><strong>1. Scan QR</strong><br><small style="color:#B8A99A;">मोबाइल से स्कैन करें</small></div>
+        <div class="pbox"><strong>2. Pick Services</strong><br><small style="color:#B8A99A;">मनपसंद सर्विस चुनें</small></div>
+        <div class="pbox"><strong>3. Arrive 10m Early</strong><br><small style="color:#B8A99A;">सीधा कुर्सी पर बैठें</small></div>
+      </div>
+    </div>
+    <div class="slide" id="sl2">
+      <span class="tag">STUDIO FEATURES • सुविधाएँ</span>
+      <h2 style="font-family:Georgia,serif;font-size:19px;">👑 GENT & CO Studio Promise</h2>
+      <div class="pgrid">
+        <div class="pbox"><strong>Walk-In Welcome</strong><br><small style="color:#B8A99A;">काउंटर पर तुरंत एंट्री</small></div>
+        <div class="pbox"><strong>Private 1-on-1</strong><br><small style="color:#B8A99A;">बिना शोर-शराबे की सेवा</small></div>
+        <div class="pbox"><strong>Cash & UPI</strong><br><small style="color:#B8A99A;">कटिंग के बाद पेमेंट</small></div>
+      </div>
+    </div>
   </div>
 
   <div class="qr">
     <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https://gent-co.vercel.app" alt="QR" />
-    <div><strong style="color:#E8CFA0;font-size:14px;">📲 Scan QR to Book Appointment</strong><p style="color:#B8A99A;font-size:12px;margin-top:4px;">अपने मोबाइल से स्कैन करें और बिना इंतज़ार किए स्लॉट बुक करें।</p></div>
+    <div><strong style="color:#E8CFA0;font-size:14px;">📲 Scan QR to Book Next Appointment</strong><p style="color:#B8A99A;font-size:12px;margin-top:4px;">अपने मोबाइल से स्कैन करें और बिना इंतज़ार किए अपना स्लॉट बुक करें।</p></div>
   </div>
 
   <script>
+    var slIdx = 0;
+    setInterval(function () {
+      document.getElementById('sl' + slIdx).classList.remove('active');
+      slIdx = (slIdx + 1) % 3;
+      document.getElementById('sl' + slIdx).classList.add('active');
+    }, 6000);
+
     function t12(t) {
       var p = String(t || '').split(':'), h = parseInt(p[0], 10);
-      if (isNaN(h)) return '';
-      return (h % 12 || 12) + ':' + (p[1] || '00') + ' ' + (h >= 12 ? 'PM' : 'AM');
+      return isNaN(h) ? '' : ((h % 12 || 12) + ':' + (p[1] || '00') + ' ' + (h >= 12 ? 'PM' : 'AM'));
     }
     function toM(t) {
       var p = String(t || '0:0').split(':');
@@ -82,57 +113,66 @@
       document.getElementById('dt').textContent = n.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
     }, 1000);
 
+    function getCreds() {
+      var u = window.SUPABASE_URL || (typeof supabaseUrl !== 'undefined' ? supabaseUrl : '') || localStorage.getItem('gent_sb_url') || '';
+      var k = window.SUPABASE_ANON_KEY || (typeof supabaseKey !== 'undefined' ? supabaseKey : '') || localStorage.getItem('gent_sb_key') || '';
+      return (u && k) ? { u: u, k: k } : null;
+    }
+
     async function refreshTV() {
-      var u = window.SUPABASE_URL || (typeof supabaseUrl !== 'undefined' ? supabaseUrl : '');
-      var k = window.SUPABASE_ANON_KEY || (typeof supabaseKey !== 'undefined' ? supabaseKey : '');
-      if (!u || !k) return;
-      var h = { apikey: k, Authorization: 'Bearer ' + k };
+      var c = getCreds();
+      if (!c) return;
+      var h = { apikey: c.k, Authorization: 'Bearer ' + c.k };
       var dt = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
       var nowM = new Date().getHours() * 60 + new Date().getMinutes();
 
-      var sr = await fetch(u + '/rest/v1/services?select=*&order=created_at.asc', { headers: h });
-      var svcs = (await sr.json()).filter(function (s) { return s.is_active !== false; });
-      document.getElementById('mGrid').innerHTML = svcs.map(function (s) {
-        return '<div class="mpill"><span>' + s.name + '</span><strong>₹' + s.price + '</strong></div>';
-      }).join('');
+      try {
+        var sr = await fetch(c.u + '/rest/v1/services?select=*&order=created_at.asc', { headers: h });
+        var svcs = (await sr.json()).filter(function (s) { return s.is_active !== false; });
+        if (svcs.length) {
+          document.getElementById('mGrid').innerHTML = svcs.map(function (s) {
+            return '<div class="mpill"><span>' + s.name + '</span><strong>₹' + s.price + '</strong></div>';
+          }).join('');
+        }
 
-      var ar = await fetch(u + '/rest/v1/appointments?select=*&appointment_date=eq.' + dt + '&order=start_time.asc', { headers: h });
-      var all = (await ar.json()).filter(function (a) { return a.status !== 'cancelled'; });
-      document.getElementById('sTot').textContent = all.length;
+        var ar = await fetch(c.u + '/rest/v1/appointments?select=*&appointment_date=eq.' + dt + '&order=start_time.asc', { headers: h });
+        var all = (await ar.json()).filter(function (a) { return a.status !== 'cancelled'; });
+        document.getElementById('sTot').textContent = all.length;
 
-      var up = [];
-      all.forEach(function (a, i) {
-        a._no = i + 1;
-        var endM = toM(a.end_time) || (toM(a.start_time) + Number(a.duration_minutes || 30));
-        if (a.status !== 'completed' && endM > nowM) up.push(a);
-      });
+        var up = [];
+        all.forEach(function (a, i) {
+          a._no = i + 1;
+          var endM = toM(a.end_time) || (toM(a.start_time) + Number(a.duration_minutes || 30));
+          if (a.status !== 'completed' && endM > nowM) up.push(a);
+        });
 
-      if (!up.length) {
-        document.getElementById('nowT').textContent = '#OPEN';
-        document.getElementById('nowN').textContent = 'Chair Available Now';
-        document.getElementById('nowS').textContent = 'Walk-In or Scan QR to Book';
-        document.getElementById('sWait').textContent = '0';
-        document.getElementById('sMin').textContent = '0 min';
-        document.getElementById('qBadge').textContent = '0 Waiting';
-        document.getElementById('qList').innerHTML = '<p style="color:#B8A99A;font-size:13px;">अभी कोई वेटिंग नहीं है।</p>';
-        return;
-      }
+        if (!up.length) {
+          document.getElementById('nowT').textContent = '#OPEN';
+          document.getElementById('nowN').textContent = 'Chair Available Now';
+          document.getElementById('nowS').textContent = 'Walk-In or Scan QR to Book';
+          document.getElementById('sWait').textContent = '0';
+          document.getElementById('sMin').textContent = '0 min';
+          document.getElementById('qBadge').textContent = '0 Waiting';
+          document.getElementById('qList').innerHTML = '<p style="color:#B8A99A;font-size:13px;">अभी कोई वेटिंग नहीं है — सीधा नंबर लगेगा।</p>';
+          return;
+        }
 
-      var cur = up[0], wait = up.slice(1);
-      document.getElementById('nowT').textContent = '#' + cur._no;
-      document.getElementById('nowN').textContent = cur.customer_name || 'Guest';
-      document.getElementById('nowS').textContent = (cur.service_name || 'Grooming') + ' • ' + t12(cur.start_time);
+        var cur = up[0], wait = up.slice(1);
+        document.getElementById('nowT').textContent = '#' + cur._no;
+        document.getElementById('nowN').textContent = cur.customer_name || 'Guest';
+        document.getElementById('nowS').textContent = (cur.service_name || 'Grooming') + ' • ' + t12(cur.start_time);
 
-      var mins = Number(cur.duration_minutes || 30);
-      document.getElementById('sWait').textContent = wait.length;
-      document.getElementById('sMin').textContent = wait.length ? ('~' + mins + ' min') : '0 min';
-      document.getElementById('qBadge').textContent = wait.length + ' Waiting';
+        var mins = Number(cur.duration_minutes || 30);
+        document.getElementById('sWait').textContent = wait.length;
+        document.getElementById('sMin').textContent = wait.length ? ('~' + mins + ' min') : '0 min';
+        document.getElementById('qBadge').textContent = wait.length + ' Waiting';
 
-      document.getElementById('qList').innerHTML = wait.length ? wait.map(function (w) {
-        var row = '<div class="qitem"><div><strong style="color:#C5A059;font-size:18px;margin-right:10px;">#' + w._no + '</strong><strong>' + w.customer_name + '</strong><br><small style="color:#B8A99A;">' + (w.service_name || '') + '</small></div><div style="text-align:right;"><strong>' + t12(w.start_time) + '</strong><br><small style="color:#6EE7B7;">~' + mins + ' min wait</small></div></div>';
-        mins += Number(w.duration_minutes || 30);
-        return row;
-      }).join('') : '<p style="color:#B8A99A;font-size:13px;">अगला स्लॉट खाली है।</p>';
+        document.getElementById('qList').innerHTML = wait.length ? wait.map(function (w) {
+          var row = '<div class="qitem"><div><strong style="color:#C5A059;font-size:18px;margin-right:10px;">#' + w._no + '</strong><strong>' + w.customer_name + '</strong><br><small style="color:#B8A99A;">' + (w.service_name || '') + '</small></div><div style="text-align:right;"><strong>' + t12(w.start_time) + '</strong><br><small style="color:#6EE7B7;">~' + mins + ' min wait</small></div></div>';
+          mins += Number(w.duration_minutes || 30);
+          return row;
+        }).join('') : '<p style="color:#B8A99A;font-size:13px;">अगला स्लॉट खाली है।</p>';
+      } catch (e) {}
     }
     refreshTV();
     setInterval(refreshTV, 5000);
@@ -140,365 +180,3 @@
 </body>
 </html>
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GENT & CO — Live Token & Promo Display</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <style>
-    :root {
-      --bg: #120B07;
-      --card: #1F130C;
-      --border: rgba(197, 160, 89, 0.35);
-      --gold: #C5A059;
-      --gold-light: #E8CFA0;
-      --cream: #F7F3EB;
-      --muted: #B8A99A;
-      --green: #10B981;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: var(--bg);
-      color: var(--cream);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      padding: 16px;
-      min-height: 100vh;
-    }
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 12px;
-      margin-bottom: 16px;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    .brand h1 { font-family: Georgia, serif; font-size: 24px; letter-spacing: 3px; color: var(--cream); }
-    .brand p { font-size: 10px; letter-spacing: 2px; color: var(--gold); margin-top: 2px; }
-    .clock { text-align: right; }
-    .clock .time { font-size: 22px; font-weight: 800; color: var(--cream); }
-    .clock .date { font-size: 12px; color: var(--muted); }
-
-    .hero-card {
-      background: linear-gradient(135deg, #24160E 0%, #170E09 100%);
-      border: 1.5px solid var(--gold);
-      border-radius: 18px;
-      padding: 20px;
-      text-align: center;
-      margin-bottom: 16px;
-      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
-    }
-    .live-pill {
-      display: inline-block;
-      background: rgba(16, 185, 129, 0.15);
-      border: 1px solid var(--green);
-      color: #6EE7B7;
-      padding: 5px 14px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 1.5px;
-      margin-bottom: 10px;
-    }
-    .token-big {
-      font-family: Georgia, serif;
-      font-size: 64px;
-      font-weight: 800;
-      color: var(--gold);
-      line-height: 1;
-      margin: 6px 0;
-    }
-    .guest-name { font-size: 26px; font-weight: 700; color: #FFF; margin-top: 4px; }
-    .guest-svc {
-      display: inline-block;
-      margin-top: 8px;
-      background: rgba(197, 160, 89, 0.14);
-      border: 1px solid var(--border);
-      color: var(--gold-light);
-      padding: 5px 14px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-    }
-    .stats-row {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      border-top: 1px solid var(--border);
-      margin-top: 18px;
-      padding-top: 14px;
-    }
-    .stat-box small { display: block; font-size: 11px; color: var(--muted); }
-    .stat-box strong { display: block; font-size: 20px; color: var(--gold-light); margin-top: 2px; }
-
-    .queue-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 16px;
-      margin-bottom: 16px;
-    }
-    .queue-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      font-size: 12px;
-      letter-spacing: 1.2px;
-      color: var(--gold);
-      font-weight: 800;
-    }
-    .q-item {
-      background: #2B1B12;
-      border-left: 4px solid var(--gold);
-      border-radius: 10px;
-      padding: 12px 14px;
-      margin-bottom: 8px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .q-left { display: flex; align-items: center; gap: 12px; }
-    .q-num { font-family: Georgia, serif; font-size: 20px; font-weight: 800; color: var(--gold); }
-    .q-name { font-size: 15px; font-weight: 700; color: #FFF; }
-    .q-svc { font-size: 12px; color: var(--muted); }
-    .q-right { text-align: right; }
-    .q-time { font-size: 14px; font-weight: 700; color: var(--cream); }
-    .q-wait { font-size: 11px; color: #6EE7B7; }
-
-    .promo-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 16px;
-      margin-bottom: 16px;
-    }
-    .promo-tag {
-      display: inline-block;
-      background: var(--gold);
-      color: #120B07;
-      font-size: 10px;
-      font-weight: 800;
-      padding: 4px 10px;
-      border-radius: 6px;
-      letter-spacing: 1px;
-      margin-bottom: 10px;
-    }
-    .menu-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .menu-pill {
-      background: #2B1B12;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 13px;
-    }
-    .menu-pill strong { color: var(--gold); }
-
-    .qr-footer {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px 16px;
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-    .qr-footer img {
-      width: 74px;
-      height: 74px;
-      background: #FFF;
-      padding: 4px;
-      border-radius: 8px;
-    }
-  </style>
-</head>
-<body>
-
-  <div class="topbar">
-    <div class="brand">
-      <h1>GENT & CO</h1>
-      <p>MEN'S GROOMING STUDIO • LIVE TOKEN & PROMO DISPLAY</p>
-    </div>
-    <div class="clock">
-      <div class="time" id="liveClock">--:--:--</div>
-      <div class="date" id="liveDate">Loading date...</div>
-    </div>
-  </div>
-
-  <div class="hero-card">
-    <div class="live-pill">● अभी कुर्सी पर / NOW SERVING</div>
-    <div class="token-big" id="nowToken">#OPEN</div>
-    <div class="guest-name" id="nowName">Chair Ready</div>
-    <div class="guest-svc" id="nowSvc">Scan QR Below to Book Instant Slot</div>
-
-    <div class="stats-row">
-      <div class="stat-box">
-        <small>आज के कुल टोकन</small>
-        <strong id="statTotal">0</strong>
-      </div>
-      <div class="stat-box">
-        <small>लाइन में वेटिंग</small>
-        <strong id="statWaiting">0</strong>
-      </div>
-      <div class="stat-box">
-        <small>अनुमानित वेट</small>
-        <strong id="statWaitMin">0 min</strong>
-      </div>
-    </div>
-  </div>
-
-  <div class="queue-card">
-    <div class="queue-head">
-      <span>अगला नंबर / NEXT IN QUEUE</span>
-      <span id="queueBadge">0 Waiting</span>
-    </div>
-    <div id="queueList">
-      <p style="color:var(--muted);font-size:13px;">अभी कोई वेटिंग नहीं है — सीधा नंबर लगेगा।</p>
-    </div>
-  </div>
-
-  <div class="promo-card">
-    <span class="promo-tag">OUR SERVICES • रेट कार्ड</span>
-    <h2 style="font-family:Georgia,serif;font-size:20px;color:#FFF;">✂️ Signature Grooming & Packages</h2>
-    <div class="menu-grid" id="tvMenuGrid"></div>
-  </div>
-
-  <div class="qr-footer">
-    <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https://gent-co.vercel.app" alt="Scan QR" />
-    <div>
-      <strong style="color:var(--gold-light);font-size:15px;">📲 Scan QR to Book Next Appointment</strong>
-      <p style="color:var(--muted);font-size:12px;margin-top:4px;">अपने मोबाइल से स्कैन करें और बिना इंतज़ार किए अपना स्लॉट बुक करें।</p>
-    </div>
-  </div>
-
-  <script>
-    const SB_URL = "https://aeqjkkserdrygbhmdpyf.supabase.co";
-    const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFlcWpra3NlcmRyeWdiaG1kcHlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI2ODcxODMsImV4cCI6MjA4ODI2MzE4M30.tN_4-oW604_W8Q30p5S4wG7C4d05L1h159R4k3X8-0A";
-
-    function updateClock() {
-      const now = new Date();
-      document.getElementById('liveClock').textContent = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
-      document.getElementById('liveDate').textContent = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
-    }
-    setInterval(updateClock, 1000);
-    updateClock();
-
-    function todayIST() {
-      return new Date(Date.now() + 19800000).toISOString().slice(0, 10);
-    }
-
-    function timeToMins(t) {
-      const p = String(t || '0:0').split(':');
-      return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0);
-    }
-
-    function format12(t) {
-      const p = String(t || '').split(':');
-      const h = parseInt(p[0], 10);
-      if (isNaN(h)) return '';
-      return (h % 12 || 12) + ':' + (p[1] || '00') + ' ' + (h >= 12 ? 'PM' : 'AM');
-    }
-
-    async function sbFetch(path) {
-      const res = await fetch(SB_URL + "/rest/v1/" + path, {
-        headers: { "apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY }
-      });
-      return res.json();
-    }
-
-    async function loadMenu() {
-      try {
-        const data = await sbFetch("services?select=*&order=created_at.asc");
-        const active = (Array.isArray(data) ? data : []).filter(s => s.is_active !== false);
-        const grid = document.getElementById('tvMenuGrid');
-        if (active.length) {
-          grid.innerHTML = active.map(s =>
-            `<div class="menu-pill"><span>${s.name}</span><strong>₹${s.price}</strong></div>`
-          ).join('');
-        }
-      } catch (e) {}
-    }
-
-    async function syncLiveDisplay() {
-      try {
-        const dt = todayIST();
-        const now = new Date();
-        const nowMins = now.getHours() * 60 + now.getMinutes();
-
-        const data = await sbFetch("appointments?select=*&appointment_date=eq." + dt + "&order=start_time.asc");
-        const allToday = (Array.isArray(data) ? data : []).filter(a => a.status !== 'cancelled');
-        document.getElementById('statTotal').textContent = allToday.length;
-
-        const upcoming = [];
-        allToday.forEach((appt, idx) => {
-          appt._tokenNo = idx + 1;
-          const endM = timeToMins(appt.end_time) || (timeToMins(appt.start_time) + Number(appt.duration_minutes || 30));
-          if (appt.status !== 'completed' && endM > nowMins) {
-            upcoming.push(appt);
-          }
-        });
-
-        if (!upcoming.length) {
-          document.getElementById('nowToken').textContent = '#OPEN';
-          document.getElementById('nowName').textContent = 'Chair Available Now';
-          document.getElementById('nowSvc').textContent = 'Walk-In or Scan QR to Book';
-          document.getElementById('statWaiting').textContent = '0';
-          document.getElementById('statWaitMin').textContent = '0 min';
-          document.getElementById('queueBadge').textContent = '0 Waiting';
-          document.getElementById('queueList').innerHTML = '<p style="color:var(--muted);font-size:13px;">अभी कोई वेटिंग नहीं है — सीधा नंबर लगेगा।</p>';
-          return;
-        }
-
-        const current = upcoming[0];
-        const waiting = upcoming.slice(1);
-
-        document.getElementById('nowToken').textContent = '#' + current._tokenNo;
-        document.getElementById('nowName').textContent = current.customer_name || 'Guest';
-        document.getElementById('nowSvc').textContent = (current.service_name || 'Grooming') + ' • ' + format12(current.start_time);
-
-        let cumWait = Number(current.duration_minutes || 30);
-        document.getElementById('statWaiting').textContent = waiting.length;
-        document.getElementById('statWaitMin').textContent = waiting.length ? ('~' + cumWait + ' min') : '0 min';
-        document.getElementById('queueBadge').textContent = waiting.length + ' Waiting';
-
-        if (!waiting.length) {
-          document.getElementById('queueList').innerHTML = '<p style="color:var(--muted);font-size:13px;">अगला स्लॉट खाली है।</p>';
-        } else {
-          document.getElementById('queueList').innerHTML = waiting.map(w => {
-            const row = `<div class="q-item">
-              <div class="q-left">
-                <div class="q-num">#${w._tokenNo}</div>
-                <div>
-                  <div class="q-name">${w.customer_name || 'Guest'}</div>
-                  <div class="q-svc">${w.service_name || 'Grooming'}</div>
-                </div>
-              </div>
-              <div class="q-right">
-                <div class="q-time">${format12(w.start_time)}</div>
-                <div class="q-wait">~${cumWait} min wait</div>
-              </div>
-            </div>`;
-            cumWait += Number(w.duration_minutes || 30);
-            return row;
-          }).join('');
-        }
-      } catch (e) {}
-    }
-
-    loadMenu();
-    syncLiveDisplay();
-    setInterval(syncLiveDisplay, 5000);
-  </script>
-</body>
-</html>
