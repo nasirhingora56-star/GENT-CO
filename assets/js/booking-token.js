@@ -51,41 +51,53 @@
     return svcs;
   }
 
-  function initHero() {
-    var all = document.querySelectorAll('a, button');
-    var exBtn = null, resBtn = null;
-    for (var i = 0; i < all.length; i++) {
-      var tx = (all[i].textContent || '').trim().toUpperCase();
-      if (tx === 'EXPLORE MENU') exBtn = all[i];
-      if (tx === 'RESERVE YOUR CHAIR') resBtn = all[i];
-    }
-    if (resBtn && !resBtn.dataset.w) {
-      resBtn.dataset.w = '1';
-      resBtn.onclick = function (e) {
-        e.preventDefault(); e.stopPropagation();
-        selIds = []; selTime = '';
+  // CAPTURE-PHASE CLICK INTERCEPTOR SO PAGE NEVER SCROLLS ON HERO BUTTONS
+  if (!window._gentHeroIntercepted) {
+    window._gentHeroIntercepted = true;
+    document.addEventListener('click', function (e) {
+      var el = e.target.closest('a, button');
+      if (!el) return;
+      var tx = (el.textContent || '').trim().toUpperCase();
+      if (tx === 'RESERVE YOUR CHAIR') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        selIds = [];
+        selTime = '';
         openBookModal(false);
-      };
-    }
-    if (exBtn && !exBtn.dataset.w) {
-      exBtn.dataset.w = '1';
-      exBtn.onclick = function (e) {
-        e.preventDefault(); e.stopPropagation();
-        selIds = []; selTime = '';
+      } else if (tx === 'EXPLORE MENU') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        selIds = [];
+        selTime = '';
         openMenuModal();
-      };
-    }
-    if (exBtn && exBtn.parentElement && !document.getElementById('heroMyBookingBtn')) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.id = 'heroMyBookingBtn';
-      b.className = exBtn.className;
-      b.textContent = 'MY BOOKING';
-      b.style.cssText = 'border:1.5px solid #C5A059;color:#E8CFA0;background:rgba(197,160,89,0.14);padding:14px 22px;border-radius:10px;font-size:12px;font-weight:700;letter-spacing:1.2px;cursor:pointer;';
-      b.onclick = openMyModal;
-      exBtn.parentElement.style.flexWrap = 'wrap';
-      exBtn.parentElement.appendChild(b);
-    }
+      }
+    }, true);
+  }
+
+  function initHero() {
+    try {
+      var all = document.querySelectorAll('a, button');
+      var exBtn = null;
+      for (var i = 0; i < all.length; i++) {
+        if ((all[i].textContent || '').trim().toUpperCase() === 'EXPLORE MENU') {
+          exBtn = all[i];
+          break;
+        }
+      }
+      if (exBtn && exBtn.parentElement && !document.getElementById('heroMyBookingBtn')) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.id = 'heroMyBookingBtn';
+        b.className = exBtn.className;
+        b.textContent = 'MY BOOKING';
+        b.style.cssText = 'border:1.5px solid #C5A059;color:#E8CFA0;background:rgba(197,160,89,0.14);padding:14px 22px;border-radius:10px;font-size:12px;font-weight:700;letter-spacing:1.2px;cursor:pointer;';
+        b.onclick = openMyModal;
+        exBtn.parentElement.style.flexWrap = 'wrap';
+        exBtn.parentElement.appendChild(b);
+      }
+    } catch (e) {}
   }
 
   function makeModal(inner) {
@@ -266,20 +278,20 @@
 
   async function attachScrollConfirmPass() {
     if (passLock) return;
-    var btns = document.querySelectorAll('button, a');
-    var waBtn = null;
-    for (var i = 0; i < btns.length; i++) {
-      var tx = (btns[i].textContent || '').toUpperCase();
-      if (tx.indexOf('WHATSAPP') !== -1 && tx.indexOf('CONFIRMATION') !== -1) { waBtn = btns[i]; break; }
-    }
-    if (!waBtn) return;
-    var m = (document.body.innerText || '').match(/GC-\d+-\d+/);
-    var code = m ? m[0] : 'GC-LIVE';
-    var ex = document.getElementById('liveTokenConfirmBox');
-    if (ex && ex.dataset.code === code) return;
-
-    passLock = true;
     try {
+      var btns = document.querySelectorAll('button, a');
+      var waBtn = null;
+      for (var i = 0; i < btns.length; i++) {
+        var tx = (btns[i].textContent || '').toUpperCase();
+        if (tx.indexOf('WHATSAPP') !== -1 && tx.indexOf('CONFIRMATION') !== -1) { waBtn = btns[i]; break; }
+      }
+      if (!waBtn) return;
+      var m = (document.body.innerText || '').match(/GC-\d+-\d+/);
+      var code = m ? m[0] : 'GC-LIVE';
+      var ex = document.getElementById('liveTokenConfirmBox');
+      if (ex && ex.dataset.code === code) return;
+
+      passLock = true;
       if (ex) ex.remove();
       var c = db(), slot12 = '', rep12 = '', dtStr = '', rawT = '12:00:00';
       if (c) {
@@ -311,7 +323,7 @@
       if (waBtn.parentElement && waBtn.parentElement.parentElement) {
         waBtn.parentElement.parentElement.insertBefore(box, waBtn.parentElement);
       }
-    } finally { passLock = false; }
+    } catch (e) {} finally { passLock = false; }
   }
 
   window.canByCode = async function (code) {
@@ -340,8 +352,4 @@
   }
 
   async function runMyLookup() {
-    var ph = document.getElementById('myPh').value.replace(/\D/g, '');
-    var box = document.getElementById('myRes');
-    if (ph.length !== 10) { box.innerHTML = '<small style="color:#FCA5A5;">10-digit number daalein</small>'; return; }
-    localStorage.setItem('gent_cust_phone', ph);
-    var r = await db().from('appointments').select('*').eq('customer_phone', ph).order('c
+    var ph = do
