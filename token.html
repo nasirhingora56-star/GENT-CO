@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="gu">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -29,7 +29,7 @@
       display: inline-flex; align-items: center; gap: 6px;
       background: rgba(16,185,129,0.16); border: 1px solid #10B981;
       color: #6EE7B7; padding: 4px 14px; border-radius: 999px;
-      font-size: 11px; font-weight: 800; letter-spacing: 1.5px; margin-bottom: 10px;
+      font-size: 11px; font-weight: 800; letter-spacing: 1px; margin-bottom: 10px;
     }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: #10B981; animation: pulse 1.4s infinite; }
     @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.3); } }
@@ -52,7 +52,7 @@
     .stats strong { display: block; font-size: 19px; color: #E8CFA0; }
 
     .card { background: #1F130C; border: 1px solid rgba(197,160,89,0.35); border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; }
-    .chead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 11px; color: #C5A059; font-weight: 800; letter-spacing: 1.2px; }
+    .chead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 11px; color: #C5A059; font-weight: 800; letter-spacing: 1px; }
     .q-single {
       background: #2B1B12; border-left: 4px solid #C5A059; border-radius: 10px;
       padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
@@ -71,17 +71,26 @@
     .slide { display: none; animation: fadeIn 0.4s ease; }
     .slide.active { display: block; }
     @keyframes fadeIn { from { opacity: 0.3; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
-    .tag { display: inline-block; background: #C5A059; color: #120B07; font-size: 11px; font-weight: 900; padding: 4px 11px; border-radius: 6px; margin-bottom: 10px; letter-spacing: 0.8px; }
+    .tag { display: inline-block; background: #C5A059; color: #120B07; font-size: 11px; font-weight: 900; padding: 4px 11px; border-radius: 6px; margin-bottom: 10px; letter-spacing: 0.5px; }
     .mgrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(165px,1fr)); gap: 10px; margin-top: 12px; }
     .mpill { background: #2B1B12; border: 1px solid rgba(197,160,89,0.35); border-radius: 12px; padding: 13px 14px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 600; }
     .mpill strong { color: #C5A059; font-size: 17px; font-weight: 800; }
     .pgrid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-top: 12px; }
     .pbox { background: #2B1B12; border: 1px solid rgba(197,160,89,0.35); border-radius: 12px; padding: 16px 10px; text-align: center; font-size: 14px; }
 
+    /* FIXED CONTINUOUS SLIDE PROGRESS LINE (0% -> 100%) */
     .slide-footer { margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(197,160,89,0.18); }
-    .slide-line-bg { width: 100%; height: 4px; background: rgba(197,160,89,0.18); border-radius: 99px; overflow: hidden; }
-    .slide-line-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #E8CFA0, #C5A059); border-radius: 99px; }
-    .slide-line-fill.run { width: 100%; transition: width 6s linear; }
+    .slide-line-bg { width: 100%; height: 4px; background: rgba(197,160,89,0.2); border-radius: 99px; overflow: hidden; }
+    .slide-line-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #E8CFA0, #C5A059);
+      border-radius: 99px;
+      animation: fillProgress 6s linear infinite;
+    }
+    @keyframes fillProgress {
+      0% { width: 0%; }
+      100% { width: 100%; }
+    }
     .slide-tabs { display: flex; justify-content: space-between; margin-top: 6px; font-size: 10px; font-weight: 700; color: #B8A99A; letter-spacing: 1px; }
     .slide-tabs span { cursor: pointer; }
     .slide-tabs span.on { color: #C5A059; }
@@ -115,45 +124,45 @@
   </div>
 
   <div class="hero">
-    <div class="pill"><span class="dot"></span> अभी कुर्सी पर / NOW SERVING</div><br>
+    <div class="pill"><span class="dot"></span> અત્યારે ખુરશી પર / NOW SERVING</div><br>
     <div class="tok-wrap"><div class="tok" id="nowT">#OPEN</div></div>
     <div class="gname" id="nowN">Chair Available Now</div>
-    <div class="gsvc" id="nowS">Scan QR Below to Book Instant Slot</div>
+    <div class="gsvc" id="nowS">તરત બુક કરવા માટે નીચેનો QR સ્કેન કરો</div>
     <div class="stats">
-      <div><small>आज के कुल टोकन</small><strong id="sTot">0</strong></div>
-      <div><small>लाइन में वेटिंग</small><strong id="sWait">0</strong></div>
-      <div><small>अनुमानित वेट</small><strong id="sMin">0 min</strong></div>
+      <div><small>આજના કુલ ટોકન</small><strong id="sTot">0</strong></div>
+      <div><small>લાઈનમાં વેઇટિંગ</small><strong id="sWait">0</strong></div>
+      <div><small>અંદાજિત વેઇટ</small><strong id="sMin">0 min</strong></div>
     </div>
   </div>
 
   <div class="card">
-    <div class="chead"><span>अगला नंबर / NEXT UP</span><span id="qBadge">0 Waiting</span></div>
-    <div id="qList"><p style="color:#B8A99A;font-size:13px;">अभी कोई वेटिंग नहीं है — सीधा नंबर लगेगा।</p></div>
+    <div class="chead"><span>આગળનો નંબર / NEXT UP</span><span id="qBadge">0 Waiting</span></div>
+    <div id="qList"><p style="color:#B8A99A;font-size:13px;">અત્યારે કોઈ વેઇટિંગ નથી — સીધો નંબર લાગશે.</p></div>
   </div>
 
   <div class="big-promo">
     <div>
       <div class="slide active" id="sl0">
-        <span class="tag">OUR SERVICES • लाइव रेट कार्ड</span>
+        <span class="tag">અમારી સેવાઓ • લાઈવ રેટ કાર્ડ</span>
         <h2 style="font-family:Georgia,serif;font-size:21px;">✂️ Signature Grooming & Packages</h2>
         <div class="mgrid" id="mGrid"></div>
       </div>
       <div class="slide" id="sl1">
-        <span class="tag">HOW TO BOOK • 15-SECOND BOOKING</span>
-        <h2 style="font-family:Georgia,serif;font-size:21px;">📱 बिना लाइन में लगे सीट बुक करें</h2>
+        <span class="tag">બુકિંગ કેવી રીતે કરવું • 15-સેકન્ડ બુકિંગ</span>
+        <h2 style="font-family:Georgia,serif;font-size:21px;">📱 લાઈનમાં ઊભા રહ્યા વગર સીટ બુક કરો</h2>
         <div class="pgrid">
-          <div class="pbox"><strong>1. Scan QR</strong><br><small style="color:#B8A99A;">मोबाइल से स्कैन करें</small></div>
-          <div class="pbox"><strong>2. Pick Services</strong><br><small style="color:#B8A99A;">मनपसंद सर्विस चुनें</small></div>
-          <div class="pbox"><strong>3. Arrive 10m Early</strong><br><small style="color:#B8A99A;">सीधा कुर्सी पर बैठें</small></div>
+          <div class="pbox"><strong>1. Scan QR</strong><br><small style="color:#B8A99A;">મોબાઇલથી સ્કેન કરો</small></div>
+          <div class="pbox"><strong>2. Pick Services</strong><br><small style="color:#B8A99A;">મનપસંદ સર્વિસ પસંદ કરો</small></div>
+          <div class="pbox"><strong>3. Arrive 10m Early</strong><br><small style="color:#B8A99A;">સીધા ખુરશી પર બેસો</small></div>
         </div>
       </div>
       <div class="slide" id="sl2">
-        <span class="tag">STUDIO FEATURES • सुविधाएँ</span>
+        <span class="tag">સ્ટુડિયો સુવિધાઓ • STUDIO PROMISE</span>
         <h2 style="font-family:Georgia,serif;font-size:21px;">👑 GENT & CO Studio Promise</h2>
         <div class="pgrid">
-          <div class="pbox"><strong>Walk-In Welcome</strong><br><small style="color:#B8A99A;">काउंटर पर तुरंत एंट्री</small></div>
-          <div class="pbox"><strong>Private 1-on-1</strong><br><small style="color:#B8A99A;">बिना शोर-शराबे की सेवा</small></div>
-          <div class="pbox"><strong>Cash & UPI</strong><br><small style="color:#B8A99A;">कटिंग के बाद पेमेंट</small></div>
+          <div class="pbox"><strong>Walk-In Welcome</strong><br><small style="color:#B8A99A;">કાઉન્ટર પર તરત એન્ટ્રી</small></div>
+          <div class="pbox"><strong>Private 1-on-1</strong><br><small style="color:#B8A99A;">શાંત અને પ્રાઇવેટ સર્વિસ</small></div>
+          <div class="pbox"><strong>Cash & UPI</strong><br><small style="color:#B8A99A;">કટિંગ પછી પેમેન્ટ</small></div>
         </div>
       </div>
     </div>
@@ -170,34 +179,32 @@
 
   <div class="qr">
     <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https://gent-co.vercel.app" alt="QR" />
-    <div><strong style="color:#E8CFA0;font-size:14px;">📲 Scan QR to Book Next Appointment</strong><p style="color:#B8A99A;font-size:12px;margin-top:3px;">अपने मोबाइल से स्कैन करें और बिना इंतज़ार किए अपना स्लॉट बुक करें।</p></div>
+    <div><strong style="color:#E8CFA0;font-size:14px;">📲 Scan QR to Book Next Appointment</strong><p style="color:#B8A99A;font-size:12px;margin-top:3px;">તમારા મોબાઇલથી સ્કેન કરો અને રાહ જોયા વગર તમારો સ્લોટ બુક કરો.</p></div>
   </div>
 
   <div class="ticker-bar">
     <div class="ticker-badge">LIVE QUEUE</div>
-    <div class="ticker-track" id="tickerText">Welcome to GENT & CO Men's Grooming Studio • Private 1-on-1 Chair • Scan QR to Reserve Your Slot</div>
+    <div class="ticker-track" id="tickerText">Welcome to GENT & CO Men's Grooming Studio • Private 1-on-1 Chair • સ્લોટ બુક કરવા માટે QR સ્કેન કરો</div>
   </div>
 
   <script>
-    var slIdx = 0, slTimer = null;
-    function startLineAnim() {
-      var fill = document.getElementById('slideFill');
-      fill.classList.remove('run');
-      fill.style.width = '0%';
-      void fill.offsetWidth;
-      fill.classList.add('run');
-    }
+    var slIdx = 0;
+    var fillEl = document.getElementById('slideFill');
+
     function goSlide(idx) {
       document.getElementById('sl' + slIdx).classList.remove('active');
       document.getElementById('st' + slIdx).classList.remove('on');
       slIdx = idx;
       document.getElementById('sl' + slIdx).classList.add('active');
       document.getElementById('st' + slIdx).classList.add('on');
-      startLineAnim();
-      clearTimeout(slTimer);
-      slTimer = setTimeout(function () { goSlide((slIdx + 1) % 3); }, 6000);
+      fillEl.style.animation = 'none';
+      fillEl.offsetHeight;
+      fillEl.style.animation = 'fillProgress 6s linear infinite';
     }
-    goSlide(0);
+
+    fillEl.addEventListener('animationiteration', function () {
+      goSlide((slIdx + 1) % 3);
+    });
 
     setInterval(function () {
       var n = new Date();
@@ -241,12 +248,12 @@
       if (!up.length) {
         document.getElementById('nowT').textContent = '#OPEN';
         document.getElementById('nowN').textContent = 'Chair Available Now';
-        document.getElementById('nowS').textContent = 'Walk-In or Scan QR to Book';
+        document.getElementById('nowS').textContent = 'તરત બુક કરવા માટે નીચેનો QR સ્કેન કરો';
         document.getElementById('sWait').textContent = '0';
         document.getElementById('sMin').textContent = '0 min';
         document.getElementById('qBadge').textContent = '0 Waiting';
-        document.getElementById('qList').innerHTML = '<p style="color:#B8A99A;font-size:13px;">अभी कोई वेटिंग नहीं है — सीधा नंबर लगेगा।</p>';
-        document.getElementById('tickerText').textContent = '✨ Chair Available Now! Scan QR Code to Book Instant Appointment • Hours: 7:00 AM – 8:00 PM';
+        document.getElementById('qList').innerHTML = '<p style="color:#B8A99A;font-size:13px;">અત્યારે કોઈ વેઇટિંગ નથી — સીધો નંબર લાગશે.</p>';
+        document.getElementById('tickerText').textContent = '✨ અત્યારે ખુરશી ખાલી છે! તરત બુક કરવા માટે QR સ્કેન કરો • સમય: સવારે 7:00 થી રાત્રે 8:00 વાગ્યા સુધી';
         return;
       }
 
@@ -261,8 +268,8 @@
       document.getElementById('qBadge').textContent = wait.length + ' Waiting';
 
       if (!wait.length) {
-        document.getElementById('qList').innerHTML = '<p style="color:#B8A99A;font-size:13px;">अगला स्लॉट खाली है।</p>';
-        document.getElementById('tickerText').textContent = '● Now Serving #' + cur._no + ' (' + cur.customer_name + ') • Next Slot Open — Scan QR to Book!';
+        document.getElementById('qList').innerHTML = '<p style="color:#B8A99A;font-size:13px;">આગળનો સ્લોટ ખાલી છે.</p>';
+        document.getElementById('tickerText').textContent = '● અત્યારે #' + cur._no + ' (' + cur.customer_name + ') • આગળનો સ્લોટ ખાલી છે — બુક કરવા QR સ્કેન કરો!';
       } else {
         var nxt = wait[0];
         document.getElementById('qList').innerHTML =
@@ -280,7 +287,7 @@
         var tickerItems = wait.map(function (w) {
           return '#' + w._no + ' ' + w.customer_name + ' (' + OakUtils.formatTime12(w.start_time) + ')';
         }).join('   ★   ');
-        document.getElementById('tickerText').textContent = 'UPCOMING QUEUE:   ' + tickerItems + '   ★   Please arrive 10 mins before your slot!';
+        document.getElementById('tickerText').textContent = 'આગળની લાઈન:   ' + tickerItems + '   ★   કૃપા કરીને તમારા સમય કરતાં 10 મિનિટ વહેલા પહોંચો!';
       }
     }
 
