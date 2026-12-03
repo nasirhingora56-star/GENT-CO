@@ -36,32 +36,43 @@
     return h12 + ':' + rm + ' ' + ampm;
   }
 
-  // 1. TOP HEADER "MY BOOKING" BUTTON -> OPENS SEARCH & CANCEL POPUP
-  function injectTopMenuButton() {
-    var existing = document.getElementById('topMyBookingBtn');
+  function timeToMins(t) {
+    var p = String(t || '00:00').split(':');
+    return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0);
+  }
+
+  // 1. PLACE "MY BOOKING" BUTTON RIGHT NEXT TO "EXPLORE MENU"
+  function injectHeroMyBookingButton() {
+    var existing = document.getElementById('heroMyBookingBtn');
     if (existing) {
       existing.onclick = window.openGentMyBookingModal;
       return;
     }
-    var header = document.querySelector('header, nav');
-    if (!header) return;
 
-    var menuIcon = header.querySelector('button, .menu-btn, [aria-label*="menu" i]');
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = 'topMyBookingBtn';
-    btn.textContent = 'MY BOOKING';
-    btn.style.cssText =
-      'background:#1F130C;color:#C5A059;border:1.5px solid #C5A059;' +
-      'padding:6px 12px;border-radius:8px;font-size:11px;font-weight:800;' +
-      'letter-spacing:0.8px;cursor:pointer;margin-right:10px;position:relative;z-index:50;';
+    var allBtns = document.querySelectorAll('a, button');
+    var exploreBtn = null;
+    for (var i = 0; i < allBtns.length; i++) {
+      var txt = (allBtns[i].textContent || '').trim().toUpperCase();
+      if (txt === 'EXPLORE MENU') {
+        exploreBtn = allBtns[i];
+        break;
+      }
+    }
 
-    btn.onclick = window.openGentMyBookingModal;
+    if (exploreBtn && exploreBtn.parentElement) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'heroMyBookingBtn';
+      btn.className = exploreBtn.className;
+      btn.textContent = 'MY BOOKING';
+      btn.style.cssText =
+        'border:1.5px solid #C5A059;color:#E8CFA0;background:rgba(197,160,89,0.12);' +
+        'padding:14px 24px;border-radius:10px;font-size:12px;font-weight:700;' +
+        'letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;';
+      btn.onclick = window.openGentMyBookingModal;
 
-    if (menuIcon && menuIcon.parentElement) {
-      menuIcon.parentElement.insertBefore(btn, menuIcon);
-    } else {
-      header.appendChild(btn);
+      exploreBtn.parentElement.style.flexWrap = 'wrap';
+      exploreBtn.parentElement.appendChild(btn);
     }
   }
 
@@ -148,7 +159,6 @@
     }).join('');
   };
 
-  // 2. DIRECT GOOGLE CALENDAR LINK (NO FILE DOWNLOAD NEEDED ON ANDROID)
   function buildGoogleCalendarUrl(dateStr, startTime, serviceName, code) {
     var cleanDate = String(dateStr || '').replace(/-/g, '');
     var parts = String(startTime || '12:00').split(':');
@@ -190,7 +200,6 @@
     }
   }
 
-  // 3. REMEMBER CUSTOMER INPUTS
   function handleRememberCustomer() {
     var inputs = document.querySelectorAll('input');
     for (var i = 0; i < inputs.length; i++) {
@@ -226,9 +235,9 @@
     }
   }
 
-  // 4. LUXURY VIP PASS ON CONFIRMATION SCREEN
+  // 4. LUXURY VIP PASS WITH QUEUE AHEAD COUNT + TIME
   async function enhanceConfirmationBox() {
-    injectTopMenuButton();
+    injectHeroMyBookingButton();
     handleRememberCustomer();
     if (isRunning) return;
 
@@ -260,11 +269,13 @@
       var dateStr = '';
       var rawTime = '12:00:00';
       var svcName = 'Grooming';
+      var aheadCount = 0;
       var waitStatus = 'CONFIRMED SLOT';
 
       if (client) {
-        var aRes = await client.from('appointments').select('*').eq('booking_code', bookingId).limit(1);
-        var targetAppt = (aRes.data && aRes.data.length) ? aRes.data[0] : null;
+        var aRes = await client.from('appointments').select('*').order('start_time', { ascending: true });
+        var allList = aRes.data || [];
+        var targetAppt = allList.find(function (x) { return x.booking_code === bookingId; });
 
         if (targetAppt) {
           if (targetAppt.customer_name) localStorage.setItem('gent_cust_name', targetAppt.customer_name);
@@ -280,23 +291,41 @@
           slotTime12 = formatTime12(rawTime);
           reportTime12 = formatReportTime12(rawTime);
 
+          // Count how many active customers are scheduled BEFORE this customer's slot today
+          var now = new Date();
+          var nowMins = now.getHours() * 60 + now.getMinutes();
+          var targetMins = timeToMins(rawTime);
+          var todayStr = now.toISOString().slice(0, 10);
+
+          for (var j = 0; j < allList.length; j++) {
+            var item = allList[j];
+            if (String(item.appointment_date || '').slice(0, 10) !== dateStr) continue;
+            if (item.booking_code === bookingId) continue;
+            if (item.status === 'cancelled' || item.status === 'completed') continue;
+
+            var itemMins = timeToMins(item.start_time);
+            // Only count active slots that are before this customer's slot (and not already passed earlier today)
+            if (itemMins < targetMins) {
+              if (dateStr !== todayStr || itemMins >= nowMins - 30) {
+                aheadCount++;
+              }
+            }
+          }
+
           var slotParts = String(rawTime).split(':');
+          var timeLeftText = '';
           if (dateStr && slotParts.length >= 2) {
             var slotDateObj = new Date(dateStr + 'T' + slotParts[0].padStart(2, '0') + ':' + slotParts[1].padStart(2, '0') + ':00');
             var diffMins = Math.round((slotDateObj.getTime() - Date.now()) / 60000);
-
-            if (diffMins <= 0 && diffMins >= -30) {
-              waitStatus = '0 MIN • YOUR TURN NOW';
-            } else if (diffMins > 0 && diffMins < 60) {
-              waitStatus = 'IN ' + diffMins + ' MIN • ARRIVE BY ' + reportTime12;
-            } else if (diffMins >= 60 && diffMins < 1440) {
-              var hrs = Math.floor(diffMins / 60);
-              var remM = diffMins % 60;
-              waitStatus = hrs + ' HR ' + remM + ' MIN LEFT • ARRIVE BY ' + reportTime12;
-            } else {
-              waitStatus = 'SCHEDULED • ARRIVE BY ' + reportTime12;
+            if (diffMins > 0 && diffMins < 60) timeLeftText = ' • IN ' + diffMins + ' MIN';
+            else if (diffMins >= 60 && diffMins < 1440) {
+              timeLeftText = ' • ' + Math.floor(diffMins / 60) + ' HR ' + (diffMins % 60) + ' MIN LEFT';
             }
           }
+
+          waitStatus = (aheadCount === 0)
+            ? '0 PEOPLE AHEAD • NEXT ON CHAIR' + timeLeftText
+            : aheadCount + (aheadCount === 1 ? ' PERSON AHEAD' : ' PEOPLE AHEAD') + timeLeftText;
         }
       }
 
@@ -306,6 +335,9 @@
       }
 
       var gCalUrl = buildGoogleCalendarUrl(dateStr, rawTime, svcName, bookingId);
+      var queueHindi = aheadCount === 0
+        ? 'आपसे पहले कोई नहीं है — आपका नंबर सीधा लगेगा!'
+        : 'आपसे पहले <strong>' + aheadCount + ' लोगों</strong> का नंबर है। कृपया <strong>' + (reportTime12 || slotTime12) + '</strong> तक पहुँचें।';
 
       var box = document.createElement('div');
       box.id = 'liveTokenConfirmBox';
@@ -327,12 +359,12 @@
           '</div>' +
         '</div>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">' +
-          '<span style="font-size:11px;letter-spacing:1px;color:#B8A99A;text-transform:uppercase;">Slot Status</span>' +
+          '<span style="font-size:11px;letter-spacing:1px;color:#B8A99A;text-transform:uppercase;">Live Queue</span>' +
           '<span style="font-size:12px;font-weight:700;color:#6EE7B7;">● ' + waitStatus + '</span>' +
         '</div>' +
         '<div style="background:rgba(197,160,89,0.12);border:1px solid rgba(197,160,89,0.35);border-radius:8px;padding:9px 12px;display:flex;align-items:center;gap:8px;margin-bottom:12px;">' +
-          '<span style="font-size:14px;">🔔</span>' +
-          '<span style="font-size:12px;color:#E8CFA0;line-height:1.4;"><strong>Auto-Reminder Active:</strong> You will be alerted 10 mins early (' + (reportTime12 || slotTime12) + ').</span>' +
+          '<span style="font-size:15px;">👥</span>' +
+          '<span style="font-size:12px;color:#E8CFA0;line-height:1.4;">' + queueHindi + '</span>' +
         '</div>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
           '<a href="' + gCalUrl + '" target="_blank" style="background:rgba(197,160,89,0.22);border:1px solid #C5A059;color:#E8CFA0;padding:7px 12px;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;display:inline-block;">📅 Set Google Calendar Alarm</a>' +
@@ -370,4 +402,4 @@
 
   setInterval(enhanceConfirmationBox, 900);
 })();
-                
+    
