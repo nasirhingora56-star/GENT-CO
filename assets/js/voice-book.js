@@ -1,13 +1,29 @@
 (function () {
   function db() { return window.supabaseClient || null; }
 
-  function speakText(txt) {
+  function getGujaratiVoice() {
+    if (!('speechSynthesis' in window)) return null;
+    var voices = window.speechSynthesis.getVoices() || [];
+    var gu = voices.find(function (v) { return String(v.lang).toLowerCase().indexOf('gu') === 0; });
+    if (gu) return gu;
+    return voices.find(function (v) { return String(v.lang).toLowerCase().indexOf('hi-in') === 0; }) || null;
+  }
+
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.onvoiceschanged = function () { getGujaratiVoice(); };
+  }
+
+  function speakGu(txt) {
     try {
       if (!('speechSynthesis' in window)) return;
       window.speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(txt);
-      u.lang = 'hi-IN';
-      u.rate = 0.92;
+      var v = getGujaratiVoice();
+      if (v) u.voice = v;
+      u.lang = 'gu-IN';
+      u.rate = 0.84;
+      u.pitch = 1.0;
       window.speechSynthesis.speak(u);
     } catch (e) {}
   }
@@ -21,14 +37,26 @@
     });
   }
 
-  function getIcon(name) {
+  function toGujaratiService(name) {
     var n = String(name || '').toLowerCase();
-    if (n.indexOf('hair') !== -1 && n.indexOf('beard') !== -1) return '💈';
-    if (n.indexOf('colour') !== -1 || n.indexOf('color') !== -1) return '🎨';
-    if (n.indexOf('hair') !== -1) return '✂️';
-    if (n.indexOf('beard') !== -1 || n.indexOf('bread') !== -1 || n.indexOf('shav') !== -1) return '🧔';
-    if (n.indexOf('facial') !== -1 || n.indexOf('clean') !== -1) return '✨';
-    return '💺';
+    if (n.indexOf('hair') !== -1 && n.indexOf('beard') !== -1) return { label: 'હેરકટ + દાઢી', icon: '💈' };
+    if (n.indexOf('colour') !== -1 || n.indexOf('color') !== -1) return { label: 'હેર કલર', icon: '🎨' };
+    if (n.indexOf('classic') !== -1 || n.indexOf('hair') !== -1) return { label: 'ક્લાસિક હેરકટ', icon: '✂️' };
+    if (n.indexOf('beard') !== -1 || n.indexOf('bread') !== -1 || n.indexOf('trim') !== -1) return { label: 'દાઢી ટ્રિમ / સ્ટાઇલ', icon: '🧔' };
+    if (n.indexOf('facial') !== -1 || n.indexOf('clean') !== -1) return { label: 'ફેશિયલ', icon: '✨' };
+    return { label: name, icon: '💺' };
+  }
+
+  function toGujaratiTime(t24) {
+    var parts = String(t24).split(':');
+    var h = Number(parts[0] || 0);
+    var m = Number(parts[1] || 0);
+    var period = h < 12 ? 'સવારે' : (h < 16 ? 'બપોરે' : 'સાંજે');
+    var h12 = h % 12;
+    if (h12 === 0) h12 = 12;
+    var disp = period + ' ' + h12 + ':' + (m < 10 ? '0' + m : m);
+    var spoken = (m === 0) ? (period + ' ' + h12 + ' વાગ્યે') : (period + ' ' + h12 + ' ને ' + m + ' મિનિટે');
+    return { disp: disp, spoken: spoken };
   }
 
   function injectVoiceBanner() {
@@ -37,9 +65,9 @@
     bar.id = 'voiceAssistBar';
     bar.style.cssText = 'background:#1F130C;border-bottom:2px solid #C5A059;padding:12px 14px;text-align:center;position:sticky;top:0;z-index:9998;';
     bar.innerHTML =
-      '<button type="button" id="openVoiceBookBtn" style="background:linear-gradient(135deg,#C5A059,#E8CFA0);color:#1A110B;border:none;padding:13px 22px;border-radius:50px;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.4);display:inline-flex;align-items:center;gap:10px;">' +
+      '<button type="button" id="openVoiceBookBtn" style="background:linear-gradient(135deg,#C5A059,#E8CFA0);color:#1A110B;border:none;padding:13px 24px;border-radius:50px;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.4);display:inline-flex;align-items:center;gap:10px;">' +
         '<span style="font-size:22px;">🔊</span>' +
-        '<span>સાંભળીને બુક કરો • सुनकर बुक करें</span>' +
+        '<span>સાંભળીને બુક કરો</span>' +
       '</button>';
     document.body.insertBefore(bar, document.body.firstChild);
     document.getElementById('openVoiceBookBtn').onclick = openVoiceModal;
@@ -64,22 +92,19 @@
 
     for (var i = 0; i < attempts.length; i++) {
       var ins = await c.from('customers').insert([attempts[i]]);
-      if (!ins.error) {
-        return { id: newId, name: nm };
-      }
+      if (!ins.error) return { id: newId, name: nm };
     }
 
     var lastApp = await c.from('appointments').select('customer_id').not('customer_id', 'is', null).limit(1);
     if (lastApp.data && lastApp.data.length && lastApp.data[0].customer_id) {
       return { id: lastApp.data[0].customer_id, name: nm };
     }
-
     return { id: null, name: nm };
   }
 
   async function openVoiceModal() {
     var c = db();
-    if (!c) { alert('Loading studio data, please wait 2 seconds...'); return; }
+    if (!c) { alert('મહેરબાની કરીને 2 સેકન્ડ રાહ જુઓ...'); return; }
 
     var sRes = await c.from('services').select('*').order('created_at', { ascending: true });
     var svcs = (sRes.data || []).filter(function (s) { return s.is_active !== false; });
@@ -92,37 +117,41 @@
     m.innerHTML =
       '<div style="width:98%;max-width:660px;background:#FAF7F2;border:3px solid #C5A059;border-radius:22px;overflow:hidden;max-height:94vh;display:flex;flex-direction:column;">' +
         '<div style="background:#1F130C;padding:16px 18px;display:flex;justify-content:space-between;align-items:center;">' +
-          '<div style="color:#C5A059;font-size:18px;font-weight:900;">🔊 બોલીને / સાંભળીને બુકિંગ</div>' +
+          '<div style="color:#C5A059;font-size:18px;font-weight:900;">🔊 સાંભળીને બુકિંગ કરો</div>' +
           '<div style="display:flex;gap:8px;">' +
-            '<button type="button" id="vReplayBtn" style="background:#C5A059;color:#1A110B;border:none;padding:7px 12px;border-radius:10px;font-weight:800;font-size:13px;cursor:pointer;">🔊 ફરી સાંભળો</button>' +
-            '<button type="button" id="vCloseBtn" style="background:#2B1B12;color:#C5A059;border:1px solid #5C4535;padding:7px 13px;border-radius:10px;font-weight:800;cursor:pointer;">✕</button>' +
+            '<button type="button" id="vReplayBtn" style="background:#C5A059;color:#1A110B;border:none;padding:8px 13px;border-radius:10px;font-weight:900;font-size:13px;cursor:pointer;">🔊 ફરી સાંભળો</button>' +
+            '<button type="button" id="vCloseBtn" style="background:#2B1B12;color:#C5A059;border:1px solid #5C4535;padding:8px 13px;border-radius:10px;font-weight:900;cursor:pointer;">✕</button>' +
           '</div>' +
         '</div>' +
         '<div style="padding:16px;overflow-y:auto;color:#1A110B;">' +
-          '<div style="font-size:15px;font-weight:900;color:#1F130C;margin-bottom:8px;">1️⃣ શું કરાવવું છે? (ફોટો દબાવો)</div>' +
+          '<div style="font-size:16px;font-weight:900;color:#1F130C;margin-bottom:8px;">1️⃣ શું કરાવવું છે? (ફોટો દબાવો)</div>' +
           '<div id="vSvcGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;"></div>' +
           '<div id="vStep2" style="display:none;">' +
-            '<div style="font-size:15px;font-weight:900;color:#1F130C;margin-bottom:8px;">2️⃣ આજનો ખાલી સમય દબાવો</div>' +
-            '<div id="vSlotGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px;max-height:170px;overflow-y:auto;"></div>' +
+            '<div style="font-size:16px;font-weight:900;color:#1F130C;margin-bottom:8px;">2️⃣ આજનો ખાલી સમય દબાવો</div>' +
+            '<div id="vSlotGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px;max-height:175px;overflow-y:auto;"></div>' +
           '</div>' +
           '<div id="vStep3" style="display:none;background:#EFE7DA;padding:14px;border-radius:14px;border:2px solid #C5A059;">' +
-            '<div style="font-size:15px;font-weight:900;margin-bottom:8px;">3️⃣ તમારો મોબાઈલ નંબર લખો</div>' +
-            '<input id="vPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="10 અંકનો મોબાઈલ નંબર" style="width:100%;box-sizing:border-box;padding:14px;font-size:20px;font-weight:800;letter-spacing:2px;border-radius:12px;border:2px solid #1F130C;margin-bottom:10px;text-align:center;" />' +
-            '<input id="vName" placeholder="નામ (Optional)" style="width:100%;box-sizing:border-box;padding:11px;font-size:15px;border-radius:10px;border:1.5px solid #8C6D3F;margin-bottom:10px;" />' +
-            '<div id="vErr" style="color:#B00020;font-size:13px;font-weight:800;margin-bottom:8px;text-align:center;"></div>' +
-            '<button type="button" id="vConfirmBtn" style="width:100%;background:#10B981;color:#052E16;border:none;padding:16px;border-radius:14px;font-size:19px;font-weight:900;cursor:pointer;">✅ બુકિંગ પાક્કું કરો • बुक करें</button>' +
+            '<div style="font-size:16px;font-weight:900;margin-bottom:8px;">3️⃣ તમારો મોબાઈલ નંબર લખો</div>' +
+            '<input id="vPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="10 અંકનો મોબાઈલ નંબર" style="width:100%;box-sizing:border-box;padding:14px;font-size:21px;font-weight:900;letter-spacing:2px;border-radius:12px;border:2px solid #1F130C;margin-bottom:10px;text-align:center;" />' +
+            '<input id="vName" placeholder="તમારું નામ (લખવું જરૂરી નથી)" style="width:100%;box-sizing:border-box;padding:11px;font-size:15px;border-radius:10px;border:1.5px solid #8C6D3F;margin-bottom:10px;" />' +
+            '<div id="vErr" style="color:#B00020;font-size:14px;font-weight:800;margin-bottom:8px;text-align:center;"></div>' +
+            '<button type="button" id="vConfirmBtn" style="width:100%;background:#10B981;color:#052E16;border:none;padding:16px;border-radius:14px;font-size:19px;font-weight:900;cursor:pointer;">✅ બુકિંગ પાક્કું કરો</button>' +
           '</div>' +
         '</div>' +
       '</div>';
     document.body.appendChild(m);
 
-    var introMsg = 'GENT AND CO mein aapka swagat hai. Haircut ya beard ke liye niche photo wala button dabayein. તમારે શું કરાવવું છે તે ફોટો દબાવો.';
-    speakText(introMsg);
+    var introGu = 'જેન્ટ એન્ડ કો માં તમારું સ્વાગત છે. તમારે શું કરાવવું છે, તે નીચે ફોટો દબાવીને પસંદ કરો.';
+    speakGu(introGu);
 
     document.getElementById('vReplayBtn').onclick = function () {
-      if (!selSvc) speakText(introMsg);
-      else if (!selTime) speakText('Aapne ' + selSvc.name + ' chuna hai. Ab niche khaali time dabayein. હવે નીચે ખાલી સમય દબાવો.');
-      else speakText('Apna 10 ank ka mobile number likh kar hara button dabayein. તમારો મોબાઈલ નંબર લખીને લીલું બટન દબાવો.');
+      if (!selSvc) speakGu(introGu);
+      else if (!selTime) {
+        var gInfo = toGujaratiService(selSvc.name);
+        speakGu('તમે ' + gInfo.label + ' પસંદ કર્યું છે. હવે નીચે આજનો ખાલી સમય દબાવો.');
+      } else {
+        speakGu('હવે તમારો 10 અંકનો મોબાઈલ નંબર લખીને નીચે લીલું બટન દબાવો.');
+      }
     };
     document.getElementById('vCloseBtn').onclick = function () {
       try { window.speechSynthesis.cancel(); } catch (e) {}
@@ -132,9 +161,10 @@
     function renderVoiceSvcs() {
       document.getElementById('vSvcGrid').innerHTML = svcs.map(function (s) {
         var on = selSvc && String(selSvc.id) === String(s.id);
-        return '<button type="button" data-id="' + s.id + '" class="vSvcCard" style="padding:14px 10px;border-radius:14px;border:2.5px solid #1F130C;background:' + (on ? '#1F130C' : '#FFF') + ';color:' + (on ? '#F7F3EB' : '#1A110B') + ';cursor:pointer;text-align:center;">' +
-          '<div style="font-size:34px;line-height:1.1;margin-bottom:6px;">' + getIcon(s.name) + '</div>' +
-          '<div style="font-size:15px;font-weight:900;">' + s.name + '</div>' +
+        var g = toGujaratiService(s.name);
+        return '<button type="button" data-id="' + s.id + '" class="vSvcCard" style="padding:14px 8px;border-radius:14px;border:2.5px solid #1F130C;background:' + (on ? '#1F130C' : '#FFF') + ';color:' + (on ? '#F7F3EB' : '#1A110B') + ';cursor:pointer;text-align:center;">' +
+          '<div style="font-size:34px;line-height:1.1;margin-bottom:6px;">' + g.icon + '</div>' +
+          '<div style="font-size:16px;font-weight:900;">' + g.label + '</div>' +
           '<div style="font-size:15px;font-weight:800;color:#C5A059;margin-top:4px;">₹' + s.price + '</div>' +
         '</button>';
       }).join('');
@@ -147,7 +177,8 @@
           renderVoiceSvcs();
           document.getElementById('vStep2').style.display = 'block';
           document.getElementById('vStep3').style.display = 'none';
-          speakText(selSvc.name + ', ' + selSvc.price + ' rupaye. Ab niche aaj ka khaali time chunein. હવે નીચે ખાલી સમય દબાવો.');
+          var g = toGujaratiService(selSvc.name);
+          speakGu(g.label + ', ભાવ ' + selSvc.price + ' રૂપિયા. હવે નીચે આજનો ખાલી સમય દબાવો.');
           renderVoiceSlots();
         };
       });
@@ -165,18 +196,18 @@
       for (var min = Math.max(480, Math.floor(nowM / 15) * 15); min + dur <= 1200; min += 15) {
         if (busy.some(function (b) { return min < b.e && min + dur > b.s; })) continue;
         var t24 = OakUtils.minutesToTime(min).slice(0, 5);
-        var t12 = OakUtils.formatTime12(t24);
+        var gt = toGujaratiTime(t24);
         var on = selTime === t24;
-        h += '<button type="button" data-t="' + t24 + '" data-t12="' + t12 + '" class="vSlotCard" style="padding:12px 6px;border-radius:12px;border:2px solid #1F130C;background:' + (on ? '#1F130C' : '#FFF') + ';color:' + (on ? '#C5A059' : '#1A110B') + ';font-size:15px;font-weight:900;cursor:pointer;">🕒 ' + t12 + '</button>';
+        h += '<button type="button" data-t="' + t24 + '" data-spoken="' + gt.spoken + '" class="vSlotCard" style="padding:12px 4px;border-radius:12px;border:2px solid #1F130C;background:' + (on ? '#1F130C' : '#FFF') + ';color:' + (on ? '#C5A059' : '#1A110B') + ';font-size:14px;font-weight:900;cursor:pointer;">🕒 ' + gt.disp + '</button>';
       }
-      document.getElementById('vSlotGrid').innerHTML = h || '<div style="grid-column:1/-1;color:#B00020;font-weight:800;padding:10px;">Aaj ke sabhi slot full hain. • આજના બધા સ્લોટ ફુલ છે.</div>';
+      document.getElementById('vSlotGrid').innerHTML = h || '<div style="grid-column:1/-1;color:#B00020;font-weight:800;padding:10px;">આજના બધા સ્લોટ ફુલ છે.</div>';
       document.querySelectorAll('.vSlotCard').forEach(function (b) {
         b.onclick = function () {
           selTime = b.getAttribute('data-t');
-          var label12 = b.getAttribute('data-t12');
+          var sp = b.getAttribute('data-spoken');
           renderVoiceSlots();
           document.getElementById('vStep3').style.display = 'block';
-          speakText('Time ' + label12 + '. Ab apna 10 ank ka mobile number likh kar hara button dabayein. હવે તમારો મોબાઈલ નંબર લખીને લીલું બટન દબાવો.');
+          speakGu('સમય ' + sp + '. હવે તમારો 10 અંકનો મોબાઈલ નંબર લખીને નીચે લીલું બટન દબાવો.');
         };
       });
     }
@@ -186,11 +217,11 @@
       err.textContent = '';
       var ph = document.getElementById('vPhone').value.replace(/\D/g, '');
       var typedName = document.getElementById('vName').value.trim();
-      var nm = typedName || ('Guest ' + ph.slice(-4));
-      if (!selSvc || !selTime) { err.textContent = 'Select service and time first.'; return; }
+      var nm = typedName || ('ગ્રાહક ' + ph.slice(-4));
+      if (!selSvc || !selTime) { err.textContent = 'પહેલા સેવા અને સમય પસંદ કરો.'; return; }
       if (ph.length !== 10) {
         err.textContent = '10 અંકનો સાચો મોબાઈલ નંબર લખો!';
-        speakText('Kripya 10 ank ka sahi mobile number likhein.');
+        speakGu('મહેરબાની કરીને 10 અંકનો સાચો મોબાઈલ નંબર લખો.');
         return;
       }
 
@@ -223,18 +254,20 @@
 
       if (res.error) {
         err.textContent = res.error.message;
-        btn.disabled = false; btn.textContent = '✅ બુકિંગ પાક્કું કરો • बुक करें';
+        btn.disabled = false; btn.textContent = '✅ બુકિંગ પાક્કું કરો';
         return;
       }
 
-      speakText('Badhai ho! Aapka booking pakka ho gaya hai. Token number TV par dekhein. તમારું બુકિંગ પાક્કું થઈ ગયું છે.');
+      var gSvc = toGujaratiService(selSvc.name);
+      var gTm = toGujaratiTime(selTime);
+      speakGu('અભિનંદન! તમારું બુકિંગ પાક્કું થઈ ગયું છે. ' + gSvc.label + ', ' + gTm.spoken + '. ટીવી પર તમારો નંબર જોઈ શકો છો.');
       m.querySelector('div').innerHTML =
         '<div style="padding:32px 20px;text-align:center;color:#1A110B;">' +
           '<div style="font-size:64px;margin-bottom:10px;">✅</div>' +
           '<h2 style="font-size:24px;font-weight:900;color:#065F46;margin:0 0 8px;">બુકિંગ પાક્કું થઈ ગયું!</h2>' +
-          '<p style="font-size:17px;font-weight:800;margin:0 0 14px;">' + selSvc.name + ' • ' + OakUtils.formatTime12(selTime) + '</p>' +
-          '<div style="background:#1F130C;color:#C5A059;padding:12px;border-radius:12px;font-size:18px;font-weight:900;margin-bottom:18px;">ID: ' + code + '</div>' +
-          '<button type="button" onclick="document.getElementById(\'voiceMod\').remove()" style="background:#1F130C;color:#C5A059;border:2px solid #C5A059;padding:14px 28px;border-radius:12px;font-size:16px;font-weight:900;cursor:pointer;">OK • બંધ કરો</button>' +
+          '<p style="font-size:18px;font-weight:800;margin:0 0 14px;">' + gSvc.label + ' • ' + gTm.disp + '</p>' +
+          '<div style="background:#1F130C;color:#C5A059;padding:12px;border-radius:12px;font-size:18px;font-weight:900;margin-bottom:18px;">ટોકન ID: ' + code + '</div>' +
+          '<button type="button" onclick="document.getElementById(\'voiceMod\').remove()" style="background:#1F130C;color:#C5A059;border:2px solid #C5A059;padding:14px 28px;border-radius:12px;font-size:16px;font-weight:900;cursor:pointer;">બંધ કરો</button>' +
         '</div>';
     };
 
@@ -247,4 +280,4 @@
     injectVoiceBanner();
   }
 })();
-      
+
