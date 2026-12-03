@@ -299,4 +299,53 @@
         var t24 = OakUtils.minutesToTime(m).slice(0, 5), on = selTime === t24;
         h += '<button type="button" data-t="' + t24 + '" class="wSlotBtn" style="padding:8px 4px;border-radius:6px;border:1px solid #1F130C;background:' + (on ? '#1F130C' : '#FFF') + ';color:' + (on ? '#C5A059' : '#1A110B') + ';font-size:12px;font-weight:700;cursor:pointer;">' + OakUtils.formatTime12(t24) + '</button>';
       }
-      document.getElementById('wSlots').innerHTML = h || '<div style="grid-c
+            document.getElementById('wSlots').innerHTML = h || '<div style="grid-column:1/-1;color:#991B1B;font-size:12px;">No free slots left today.</div>';
+      document.querySelectorAll('.wSlotBtn').forEach(function (b) {
+        b.onclick = function () { selTime = b.getAttribute('data-t'); renderSlots(); };
+      });
+    }
+
+    document.getElementById('wSave').onclick = async function () {
+      var err = document.getElementById('wErr');
+      var nm = document.getElementById('wName').value.trim() || 'Walk-In Guest';
+      var rawPh = document.getElementById('wPhone').value.replace(/\D/g, '');
+      var ph = (rawPh.length === 10) ? rawPh : ('90000' + Math.floor(10000 + Math.random() * 89999));
+      if (!sel.length || !selTime) { err.textContent = 'Select at least 1 service and a free slot.'; return; }
+
+      var ex = await c.from('customers').select('id').eq('phone', ph).limit(1);
+      var cid = (ex.data && ex.data.length) ? ex.data[0].id : null;
+      if (!cid) {
+        var ins = await c.from('customers').insert([{ full_name: nm, phone: ph }]).select('id').single();
+        if (ins.error) ins = await c.from('customers').insert([{ name: nm, phone: ph }]).select('id').single();
+        if (ins.data) cid = ins.data.id;
+      }
+
+      var ch = sel.map(function (id) { return svcs.find(function (x) { return String(x.id) === id; }); }).filter(Boolean);
+      var names = ch.map(function (x) { return x.name; }).join(' + ');
+      var price = ch.reduce(function (a, b) { return a + Number(b.price || 0); }, 0);
+      var dur = ch.reduce(function (a, b) { return a + Number(b.duration_minutes || 30); }, 0);
+      var mode = document.getElementById('wPayMode').value;
+      var paidAmt = mode === 'paid' ? price : (mode === 'partial' ? Number(document.getElementById('wPaidAmt').value || 0) : 0);
+
+      var dt = OakUtils.getISTTodayString();
+      var code = 'WK-' + Math.floor(1000 + Math.random() * 9000);
+      var end24 = OakUtils.minutesToTime(OakUtils.timeToMinutes(selTime) + dur);
+      var res = await c.from('appointments').insert([{
+        customer_id: cid, customer_name: nm, customer_phone: ph, service_id: ch[0].id,
+        service_name: names, appointment_date: dt, start_time: selTime + ':00', end_time: end24,
+        service_price: price, paid_amount: paidAmt, duration_minutes: dur,
+        status: 'confirmed', payment_status: mode, booking_code: code
+      }]);
+      if (res.error) { err.textContent = res.error.message; return; }
+      m.remove();
+      window.location.reload();
+    };
+
+    renderChips(); renderSlots();
+  }
+
+  injectBar();
+  setInterval(refreshTopStatus, 5000);
+  setTimeout(refreshTopStatus, 600);
+})();
+
