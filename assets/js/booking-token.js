@@ -2,9 +2,14 @@
   var svcs = [], selIds = [], selTime = '', lock = false;
 
   function creds() {
-    var u = window.SUPABASE_URL || (typeof supabaseUrl !== 'undefined' ? supabaseUrl : '');
-    var k = window.SUPABASE_ANON_KEY || (typeof supabaseKey !== 'undefined' ? supabaseKey : '');
-    return (u && k) ? { u: u, k: k } : null;
+    var u = window.SUPABASE_URL || (typeof supabaseUrl !== 'undefined' ? supabaseUrl : '') || localStorage.getItem('gent_sb_url') || '';
+    var k = window.SUPABASE_ANON_KEY || (typeof supabaseKey !== 'undefined' ? supabaseKey : '') || localStorage.getItem('gent_sb_key') || '';
+    if (u && k) {
+      localStorage.setItem('gent_sb_url', u);
+      localStorage.setItem('gent_sb_key', k);
+      return { u: u, k: k };
+    }
+    return null;
   }
 
   async function api(path, method, body) {
@@ -65,6 +70,7 @@
   }, true);
 
   function addHeroBtn() {
+    creds();
     if (document.getElementById('heroMyBookingBtn')) return;
     var all = document.querySelectorAll('a, button');
     for (var i = 0; i < all.length; i++) {
@@ -167,11 +173,17 @@
       var ex = await api('customers?select=id&phone=eq.' + ph + '&limit=1'), cid = (Array.isArray(ex) && ex.length) ? ex[0].id : null;
       if (!cid) { var ins = await api('customers', 'POST', [{ full_name: nm, phone: ph }]); if (Array.isArray(ins) && ins.length) cid = ins[0].id; }
       await api('appointments', 'POST', [{ customer_id: cid, customer_name: nm, customer_phone: ph, service_id: ch[0].id, service_name: names, appointment_date: dt, start_time: selTime + ':00', end_time: to24(toM(selTime) + dur) + ':00', service_price: price, duration_minutes: dur, status: 'confirmed', payment_status: 'unpaid', booking_code: code }]);
+
+      var allToday = await api('appointments?select=start_time,status&appointment_date=eq.' + dt);
+      var ahead = (Array.isArray(allToday) ? allToday : []).filter(function (x) { return x.status !== 'cancelled' && x.status !== 'completed' && toM(x.start_time) < toM(selTime); }).length;
+      var qMsg = ahead === 0 ? 'आपसे पहले कोई नहीं है — सीधा नंबर लगेगा!' : ('आपसे पहले ' + ahead + ' लोगों का नंबर है।');
+
       var gCal = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('GENT & CO (' + names + ')') + '&dates=' + dt.replace(/-/g, '') + 'T' + selTime.replace(':', '') + '00/' + dt.replace(/-/g, '') + 'T' + to24(toM(selTime) + dur).replace(':', '') + '00';
       selIds = [];
       modal('<div style="width:100%;max-width:420px;background:#1F130C;border:1.5px solid #C5A059;border-radius:16px;padding:18px;color:#F7F3EB;">' +
         '<div style="display:flex;justify-content:space-between;margin-bottom:10px;"><strong style="color:#6EE7B7;">● CONFIRMED (' + code + ')</strong><span style="background:#C5A059;color:#1A110B;padding:3px 10px;border-radius:6px;font-weight:800;">' + t12(selTime) + '</span></div>' +
-        '<div style="font-size:13px;line-height:1.7;margin-bottom:12px;">Services: <strong>' + names + '</strong><br>Total: <strong>₹' + price + '</strong> • Arrive by: <strong>' + r12(selTime) + '</strong></div>' +
+        '<div style="font-size:13px;line-height:1.7;margin-bottom:8px;">Services: <strong>' + names + '</strong><br>Total: <strong>₹' + price + '</strong> • Arrive by: <strong>' + r12(selTime) + '</strong></div>' +
+        '<div style="background:rgba(197,160,89,0.15);padding:8px;border-radius:8px;font-size:12px;color:#E8CFA0;margin-bottom:12px;">👥 ' + qMsg + '</div>' +
         '<div style="display:flex;gap:8px;"><a href="' + gCal + '" target="_blank" style="flex:1;text-align:center;background:#C5A059;color:#1A110B;padding:10px;border-radius:8px;font-size:12px;font-weight:800;text-decoration:none;">📅 PHONE ALARM</a><button onclick="closeMod()" style="background:#2B1B12;color:#FFF;border:1px solid #5C4535;padding:10px 14px;border-radius:8px;">DONE</button></div></div>');
       selTime = '';
     };
@@ -234,4 +246,4 @@
 
   setInterval(function () { addHeroBtn(); scrollVipPass(); }, 800);
 })();
-        
+          
