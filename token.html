@@ -25,7 +25,6 @@
       text-align: center;
       margin-bottom: 14px;
       box-shadow: 0 0 35px rgba(197,160,89,0.18);
-      position: relative;
     }
     .pill {
       display: inline-flex; align-items: center; gap: 6px;
@@ -37,21 +36,14 @@
     @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.3); } }
 
     .tok-wrap {
-      display: inline-block;
-      padding: 8px 28px;
-      border-radius: 16px;
+      display: inline-block; padding: 8px 28px; border-radius: 16px;
       background: linear-gradient(135deg, rgba(197,160,89,0.22), rgba(197,160,89,0.06));
-      border: 1.5px solid rgba(197,160,89,0.55);
-      margin: 4px 0 8px;
+      border: 1.5px solid rgba(197,160,89,0.55); margin: 4px 0 8px;
     }
     .tok {
-      font-family: Georgia, serif;
-      font-size: 68px;
-      font-weight: 800;
+      font-family: Georgia, serif; font-size: 68px; font-weight: 800;
       background: linear-gradient(180deg, #FFF3D1 0%, #C5A059 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      line-height: 1;
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; line-height: 1;
     }
     .gname { font-size: 28px; font-weight: 800; color: #FFF; letter-spacing: 0.5px; }
     .gsvc { display: inline-block; margin-top: 6px; background: #2B1B12; border: 1px solid rgba(197,160,89,0.4); color: #E8CFA0; padding: 5px 16px; border-radius: 999px; font-size: 13px; font-weight: 600; }
@@ -73,19 +65,34 @@
     .q-sub { font-size: 13px; color: #B8A99A; font-weight: 400; }
     .q-right { text-align: right; white-space: nowrap; }
 
-    /* SLIDES & QR */
-    .slide { display: none; }
+    /* BIG RATE CARD & PROMO BOX WITH BOTTOM SLIDE LINE */
+    .big-promo {
+      background: #1F130C; border: 1.5px solid rgba(197,160,89,0.45); border-radius: 18px;
+      padding: 18px 18px 14px; margin-bottom: 14px; min-height: 225px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .slide { display: none; animation: fadeIn 0.4s ease; }
     .slide.active { display: block; }
-    .tag { display: inline-block; background: #C5A059; color: #120B07; font-size: 10px; font-weight: 800; padding: 3px 9px; border-radius: 6px; margin-bottom: 8px; }
-    .mgrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 8px; margin-top: 8px; }
-    .mpill { background: #2B1B12; border: 1px solid rgba(197,160,89,0.3); border-radius: 10px; padding: 9px 12px; display: flex; justify-content: space-between; font-size: 13px; }
-    .mpill strong { color: #C5A059; }
-    .pgrid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-top: 8px; }
-    .pbox { background: #2B1B12; border: 1px solid rgba(197,160,89,0.3); border-radius: 10px; padding: 9px; text-align: center; font-size: 12px; }
+    @keyframes fadeIn { from { opacity: 0.3; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .tag { display: inline-block; background: #C5A059; color: #120B07; font-size: 11px; font-weight: 900; padding: 4px 11px; border-radius: 6px; margin-bottom: 10px; letter-spacing: 0.8px; }
+    .mgrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(165px,1fr)); gap: 10px; margin-top: 12px; }
+    .mpill { background: #2B1B12; border: 1px solid rgba(197,160,89,0.35); border-radius: 12px; padding: 13px 14px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 600; }
+    .mpill strong { color: #C5A059; font-size: 17px; font-weight: 800; }
+    .pgrid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-top: 12px; }
+    .pbox { background: #2B1B12; border: 1px solid rgba(197,160,89,0.35); border-radius: 12px; padding: 16px 10px; text-align: center; font-size: 14px; }
+
+    /* BOTTOM SLIDE LINE INSIDE BIG BOX */
+    .slide-footer { margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(197,160,89,0.18); }
+    .slide-line-bg { width: 100%; height: 4px; background: rgba(197,160,89,0.18); border-radius: 99px; overflow: hidden; }
+    .slide-line-fill { height: 100%; width: 33.33%; background: linear-gradient(90deg, #E8CFA0, #C5A059); border-radius: 99px; transition: transform 0.5s ease; }
+    .slide-tabs { display: flex; justify-content: space-between; margin-top: 6px; font-size: 10px; font-weight: 700; color: #B8A99A; letter-spacing: 1px; }
+    .slide-tabs span { cursor: pointer; }
+    .slide-tabs span.on { color: #C5A059; }
+
     .qr { background: #1F130C; border: 1px solid rgba(197,160,89,0.35); border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 14px; }
     .qr img { width: 64px; height: 64px; background: #FFF; padding: 4px; border-radius: 8px; }
 
-    /* SLIM RUNNING TICKER BAR AT BOTTOM OF BIG SCREEN */
+    /* SLIM RUNNING TICKER BAR AT BOTTOM */
     .ticker-bar {
       position: fixed; left: 0; right: 0; bottom: 0; height: 34px;
       background: linear-gradient(90deg, #1F130C, #2B1B12, #1F130C);
@@ -128,28 +135,40 @@
     <div id="qList"><p style="color:#B8A99A;font-size:13px;">अभी कोई वेटिंग नहीं है — सीधा नंबर लगेगा।</p></div>
   </div>
 
-  <div class="card">
-    <div class="slide active" id="sl0">
-      <span class="tag">OUR SERVICES • रेट कार्ड</span>
-      <h2 style="font-family:Georgia,serif;font-size:18px;">✂️ Signature Grooming & Packages</h2>
-      <div class="mgrid" id="mGrid"></div>
-    </div>
-    <div class="slide" id="sl1">
-      <span class="tag">HOW TO BOOK • गाइड</span>
-      <h2 style="font-family:Georgia,serif;font-size:18px;">📱 बिना लाइन में लगे सीट बुक करें</h2>
-      <div class="pgrid">
-        <div class="pbox"><strong>1. Scan QR</strong><br><small style="color:#B8A99A;">मोबाइल से स्कैन करें</small></div>
-        <div class="pbox"><strong>2. Pick Services</strong><br><small style="color:#B8A99A;">मनपसंद सर्विस चुनें</small></div>
-        <div class="pbox"><strong>3. Arrive 10m Early</strong><br><small style="color:#B8A99A;">सीधा कुर्सी पर बैठें</small></div>
+  <!-- BIG RATE CARD & PROMO BOX WITH SLIDING LINE AT BOTTOM -->
+  <div class="big-promo">
+    <div>
+      <div class="slide active" id="sl0">
+        <span class="tag">OUR SERVICES • लाइव रेट कार्ड</span>
+        <h2 style="font-family:Georgia,serif;font-size:21px;">✂️ Signature Grooming & Packages</h2>
+        <div class="mgrid" id="mGrid"></div>
+      </div>
+      <div class="slide" id="sl1">
+        <span class="tag">HOW TO BOOK • 15-SECOND BOOKING</span>
+        <h2 style="font-family:Georgia,serif;font-size:21px;">📱 बिना लाइन में लगे सीट बुक करें</h2>
+        <div class="pgrid">
+          <div class="pbox"><strong>1. Scan QR</strong><br><small style="color:#B8A99A;">मोबाइल से स्कैन करें</small></div>
+          <div class="pbox"><strong>2. Pick Services</strong><br><small style="color:#B8A99A;">मनपसंद सर्विस चुनें</small></div>
+          <div class="pbox"><strong>3. Arrive 10m Early</strong><br><small style="color:#B8A99A;">सीधा कुर्सी पर बैठें</small></div>
+        </div>
+      </div>
+      <div class="slide" id="sl2">
+        <span class="tag">STUDIO FEATURES • सुविधाएँ</span>
+        <h2 style="font-family:Georgia,serif;font-size:21px;">👑 GENT & CO Studio Promise</h2>
+        <div class="pgrid">
+          <div class="pbox"><strong>Walk-In Welcome</strong><br><small style="color:#B8A99A;">काउंटर पर तुरंत एंट्री</small></div>
+          <div class="pbox"><strong>Private 1-on-1</strong><br><small style="color:#B8A99A;">बिना शोर-शराबे की सेवा</small></div>
+          <div class="pbox"><strong>Cash & UPI</strong><br><small style="color:#B8A99A;">कटिंग के बाद पेमेंट</small></div>
+        </div>
       </div>
     </div>
-    <div class="slide" id="sl2">
-      <span class="tag">STUDIO FEATURES • सुविधाएँ</span>
-      <h2 style="font-family:Georgia,serif;font-size:18px;">👑 GENT & CO Studio Promise</h2>
-      <div class="pgrid">
-        <div class="pbox"><strong>Walk-In Welcome</strong><br><small style="color:#B8A99A;">काउंटर पर तुरंत एंट्री</small></div>
-        <div class="pbox"><strong>Private 1-on-1</strong><br><small style="color:#B8A99A;">बिना शोर-शराबे की सेवा</small></div>
-        <div class="pbox"><strong>Cash & UPI</strong><br><small style="color:#B8A99A;">कटिंग के बाद पेमेंट</small></div>
+
+    <div class="slide-footer">
+      <div class="slide-line-bg"><div class="slide-line-fill" id="slideFill"></div></div>
+      <div class="slide-tabs">
+        <span id="st0" class="on" onclick="goSlide(0)">01 • RATE CARD</span>
+        <span id="st1" onclick="goSlide(1)">02 • HOW TO BOOK</span>
+        <span id="st2" onclick="goSlide(2)">03 • STUDIO PROMISE</span>
       </div>
     </div>
   </div>
@@ -166,11 +185,15 @@
 
   <script>
     var slIdx = 0;
-    setInterval(function () {
+    function goSlide(idx) {
       document.getElementById('sl' + slIdx).classList.remove('active');
-      slIdx = (slIdx + 1) % 3;
+      document.getElementById('st' + slIdx).classList.remove('on');
+      slIdx = idx;
       document.getElementById('sl' + slIdx).classList.add('active');
-    }, 6000);
+      document.getElementById('st' + slIdx).classList.add('on');
+      document.getElementById('slideFill').style.transform = 'translateX(' + (slIdx * 100) + '%)';
+    }
+    setInterval(function () { goSlide((slIdx + 1) % 3); }, 6000);
 
     setInterval(function () {
       var n = new Date();
@@ -195,12 +218,21 @@
       var all = (aRes.data || []).filter(function (a) { return a.status !== 'cancelled'; });
       document.getElementById('sTot').textContent = all.length;
 
+      var expiredIds = [];
       var up = [];
       all.forEach(function (a, i) {
         a._no = i + 1;
         var endM = a.end_time ? OakUtils.timeToMinutes(a.end_time) : (OakUtils.timeToMinutes(a.start_time) + Number(a.duration_minutes || 30));
-        if (a.status !== 'completed' && endM > nowM) up.push(a);
+        if (a.status === 'completed' || endM <= nowM) {
+          if (a.status !== 'completed') expiredIds.push(a.id);
+        } else {
+          up.push(a);
+        }
       });
+
+      if (expiredIds.length) {
+        await db.from('appointments').update({ status: 'completed' }).in('id', expiredIds);
+      }
 
       if (!up.length) {
         document.getElementById('nowT').textContent = '#OPEN';
@@ -228,7 +260,6 @@
         document.getElementById('qList').innerHTML = '<p style="color:#B8A99A;font-size:13px;">अगला स्लॉट खाली है।</p>';
         document.getElementById('tickerText').textContent = '● Now Serving #' + cur._no + ' (' + cur.customer_name + ') • Next Slot Open — Scan QR to Book!';
       } else {
-        // ONLY 1 SINGLE SLEEK LINE FOR NEXT CUSTOMER IN QUEUE
         var nxt = wait[0];
         document.getElementById('qList').innerHTML =
           '<div class="q-single">' +
@@ -242,7 +273,6 @@
             '</div>' +
           '</div>';
 
-        // ALL WAITING CUSTOMERS IN SLIM RUNNING TICKER AT BOTTOM
         var tickerItems = wait.map(function (w) {
           return '#' + w._no + ' ' + w.customer_name + ' (' + OakUtils.formatTime12(w.start_time) + ')';
         }).join('   ★   ');
@@ -251,7 +281,7 @@
     }
 
     refreshTV();
-    setInterval(refreshTV, 5000);
+    setInterval(refreshTV, 3000);
   </script>
 </body>
 </html>
