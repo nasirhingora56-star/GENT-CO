@@ -184,7 +184,7 @@
 
 <script src="assets/js/config.js"></script>
 <script src="assets/js/admin.js"></script>
-  <script>
+<script>
 (function () {
   function db() { return window.supabaseClient || null; }
 
@@ -336,58 +336,95 @@
       }
     };
 
+    var groupedList = [];
+
     async function renderBakiRows() {
-      var r = await c.from('appointments').select('*').in('payment_status', ['baki', 'partial']).neq('status', 'cancelled').order('created_at', { ascending: false });
+      var r = await c.from('appointments').select('*').in('payment_status', ['baki', 'partial']).neq('status', 'cancelled').order('created_at', { ascending: true });
       var rows = (r.data || []).filter(function (a) { return Number(a.service_price || 0) > Number(a.paid_amount || 0); });
       var box = document.getElementById('bakiList');
       if (!rows.length) {
         box.innerHTML = '<p style="color:#6EE7B7;text-align:center;padding:24px;">✨ કોઈ બાકી નથી! All accounts clear.</p>';
         return;
       }
-      box.innerHTML = rows.map(function (a) {
+
+      var map = {};
+      rows.forEach(function (a) {
+        var cleanPh = String(a.customer_phone || '').replace(/\D/g, '');
+        var hasRealPh = (cleanPh.length === 10 && !cleanPh.startsWith('90000'));
+        var key = hasRealPh ? ('PH_' + cleanPh) : ('NM_' + String(a.customer_name || 'Guest').trim().toLowerCase());
+        if (!map[key]) {
+          map[key] = {
+            name: a.customer_name || 'Guest',
+            phone: hasRealPh ? cleanPh : '',
+            totalBill: 0,
+            totalPaid: 0,
+            totalDue: 0,
+            details: [],
+            items: []
+          };
+        }
         var tot = Number(a.service_price || 0);
         var pd = Number(a.paid_amount || 0);
         var rem = tot - pd;
-        var cleanPh = String(a.customer_phone || '').replace(/\D/g, '');
-        var waMsg = 'Namaste ' + a.customer_name + ', GENT & CO ma tamaru ₹' + rem + ' (' + (a.service_name || 'Grooming') + ') baki che. • તમારું ₹' + rem + ' બાકી છે.';
-        var waLink = (cleanPh.length === 10 && !cleanPh.startsWith('90000'))
-          ? '<a href="https://wa.me/91' + cleanPh + '?text=' + encodeURIComponent(waMsg) + '" target="_blank" style="background:#10B981;color:#06281E;padding:7px 10px;border-radius:6px;font-size:11px;font-weight:800;text-decoration:none;">WhatsApp</a>'
+        map[key].totalBill += tot;
+        map[key].totalPaid += pd;
+        map[key].totalDue += rem;
+        if (hasRealPh && !map[key].phone) map[key].phone = cleanPh;
+        map[key].details.push((a.service_name || 'Service') + ' (₹' + rem + ')');
+        map[key].items.push({ id: a.id, tot: tot, pd: pd, rem: rem });
+      });
+
+      groupedList = Object.keys(map).map(function (k) { return map[k]; });
+
+      box.innerHTML = groupedList.map(function (g, idx) {
+        var waMsg = 'Namaste ' + g.name + ', GENT & CO ma tamaru kul ₹' + g.totalDue + ' (' + g.details.join(', ') + ') baki che. • તમારું કુલ ₹' + g.totalDue + ' બાકી છે.';
+        var waLink = g.phone
+          ? '<a href="https://wa.me/91' + g.phone + '?text=' + encodeURIComponent(waMsg) + '" target="_blank" style="background:#10B981;color:#06281E;padding:7px 10px;border-radius:6px;font-size:11px;font-weight:800;text-decoration:none;">WhatsApp</a>'
           : '';
         return '<div style="background:#2B1B12;border:1px solid #5C4535;border-radius:10px;padding:12px;margin-bottom:8px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">' +
-          '<div><strong style="font-size:15px;color:#FFF;">' + a.customer_name + '</strong> <span style="color:#FCA5A5;font-weight:800;">(Due: ₹' + rem + ')</span><br><small style="color:#B8A99A;">' + (a.service_name || '') + ' • Bill: ₹' + tot + ' • Paid: ₹' + pd + '</small></div>' +
+          '<div style="flex:1;min-width:200px;"><strong style="font-size:16px;color:#FFF;">' + g.name + '</strong> <span style="color:#FCA5A5;font-weight:800;">(Total Due: ₹' + g.totalDue + ')</span><br>' +
+          '<small style="color:#E8CFA0;">' + g.details.join(' + ') + '</small><br>' +
+          '<small style="color:#B8A99A;">Total Bill: ₹' + g.totalBill + ' • Paid: ₹' + g.totalPaid + (g.phone ? (' • 📱 ' + g.phone) : '') + '</small></div>' +
           '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
             waLink +
-            '<button data-id="' + a.id + '" data-tot="' + tot + '" data-pd="' + pd + '" class="partPayBtn" style="background:#2563EB;color:#FFF;border:none;padding:7px 10px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;">+ PART PAY</button>' +
-            '<button data-id="' + a.id + '" data-tot="' + tot + '" class="clearBakiBtn" style="background:#C5A059;color:#1A110B;border:none;padding:7px 11px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;">✓ FULL PAID</button>' +
+            '<button data-idx="' + idx + '" class="partPayBtn" style="background:#2563EB;color:#FFF;border:none;padding:7px 10px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;">+ PART PAY</button>' +
+            '<button data-idx="' + idx + '" class="clearBakiBtn" style="background:#C5A059;color:#1A110B;border:none;padding:7px 11px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;">✓ FULL PAID</button>' +
           '</div>' +
         '</div>';
       }).join('');
 
       document.querySelectorAll('.partPayBtn').forEach(function (btn) {
         btn.onclick = async function () {
-          var id = btn.getAttribute('data-id');
-          var tot = Number(btn.getAttribute('data-tot') || 0);
-          var pd = Number(btn.getAttribute('data-pd') || 0);
-          var rem = tot - pd;
-          var addStr = prompt('Remaining Due: ₹' + rem + '\nEnter Part Payment received ₹ (કેટલા ₹ જમા થયા?):');
+          var g = groupedList[Number(btn.getAttribute('data-idx'))];
+          if (!g) return;
+          var addStr = prompt(g.name + ' • Total Due: ₹' + g.totalDue + '\nEnter Part Payment received ₹ (કેટલા ₹ જમા થયા?):');
           if (!addStr) return;
-          var addAmt = Number(addStr);
-          if (isNaN(addAmt) || addAmt <= 0) { alert('Enter valid amount.'); return; }
-          var newPaid = Math.min(tot, pd + addAmt);
-          var newStatus = (newPaid >= tot) ? 'paid' : 'partial';
-          await c.from('appointments').update({ payment_status: newStatus, paid_amount: newPaid }).eq('id', id);
-          renderBakiRows();
-          refreshTopStatus();
+          var leftToApply = Number(addStr);
+          if (isNaN(leftToApply) || leftToApply <= 0) { alert('Enter valid amount.'); return; }
+
+          for (var i = 0; i < g.items.length && leftToApply > 0; i++) {
+            var it = g.items[i];
+            var payHere = Math.min(it.rem, leftToApply);
+            var newPaid = it.pd + payHere;
+            var newStatus = (newPaid >= it.tot) ? 'paid' : 'partial';
+            await c.from('appointments').update({ payment_status: newStatus, paid_amount: newPaid }).eq('id', it.id);
+            leftToApply -= payHere;
+          }
+          await renderBakiRows();
+          await refreshTopStatus();
         };
       });
 
       document.querySelectorAll('.clearBakiBtn').forEach(function (btn) {
         btn.onclick = async function () {
-          var id = btn.getAttribute('data-id');
-          var tot = Number(btn.getAttribute('data-tot') || 0);
-          await c.from('appointments').update({ payment_status: 'paid', paid_amount: tot }).eq('id', id);
-          renderBakiRows();
-          refreshTopStatus();
+          var g = groupedList[Number(btn.getAttribute('data-idx'))];
+          if (!g) return;
+          for (var i = 0; i < g.items.length; i++) {
+            var it = g.items[i];
+            await c.from('appointments').update({ payment_status: 'paid', paid_amount: it.tot }).eq('id', it.id);
+          }
+          await renderBakiRows();
+          await refreshTopStatus();
         };
       });
     }
@@ -449,55 +486,4 @@
         var t24 = OakUtils.minutesToTime(m).slice(0, 5), on = selTime === t24;
         h += '<button type="button" data-t="' + t24 + '" class="wSlotBtn" style="padding:8px 4px;border-radius:6px;border:1px solid #1F130C;background:' + (on ? '#1F130C' : '#FFF') + ';color:' + (on ? '#C5A059' : '#1A110B') + ';font-size:12px;font-weight:700;cursor:pointer;">' + OakUtils.formatTime12(t24) + '</button>';
       }
-      document.getElementById('wSlots').innerHTML = h || '<div style="grid-column:1/-1;color:#991B1B;font-size:12px;">No free slots left today.</div>';
-      document.querySelectorAll('.wSlotBtn').forEach(function (b) {
-        b.onclick = function () { selTime = b.getAttribute('data-t'); renderSlots(); };
-      });
-    }
-
-    document.getElementById('wSave').onclick = async function () {
-      var err = document.getElementById('wErr');
-      var nm = document.getElementById('wName').value.trim() || 'Walk-In Guest';
-      var rawPh = document.getElementById('wPhone').value.replace(/\D/g, '');
-      var ph = (rawPh.length === 10) ? rawPh : ('90000' + Math.floor(10000 + Math.random() * 89999));
-      if (!sel.length || !selTime) { err.textContent = 'Select at least 1 service and a free slot.'; return; }
-
-      var ex = await c.from('customers').select('id').eq('phone', ph).limit(1);
-      var cid = (ex.data && ex.data.length) ? ex.data[0].id : null;
-      if (!cid) {
-        var ins = await c.from('customers').insert([{ full_name: nm, phone: ph }]).select('id').single();
-        if (ins.error) ins = await c.from('customers').insert([{ name: nm, phone: ph }]).select('id').single();
-        if (ins.data) cid = ins.data.id;
-      }
-            var ch = sel.map(function (id) { return svcs.find(function (x) { return String(x.id) === id; }); }).filter(Boolean);
-      var names = ch.map(function (x) { return x.name; }).join(' + ');
-      var price = ch.reduce(function (a, b) { return a + Number(b.price || 0); }, 0);
-      var dur = ch.reduce(function (a, b) { return a + Number(b.duration_minutes || 30); }, 0);
-      var mode = document.getElementById('wPayMode').value;
-      var paidAmt = mode === 'paid' ? price : (mode === 'partial' ? Number(document.getElementById('wPaidAmt').value || 0) : 0);
-
-      var dt = OakUtils.getISTTodayString();
-      var code = 'WK-' + Math.floor(1000 + Math.random() * 9000);
-      var end24 = OakUtils.minutesToTime(OakUtils.timeToMinutes(selTime) + dur);
-      var res = await c.from('appointments').insert([{
-        customer_id: cid, customer_name: nm, customer_phone: ph, service_id: ch[0].id,
-        service_name: names, appointment_date: dt, start_time: selTime + ':00', end_time: end24,
-        service_price: price, paid_amount: paidAmt, duration_minutes: dur,
-        status: 'confirmed', payment_status: mode, booking_code: code
-      }]);
-      if (res.error) { err.textContent = res.error.message; return; }
-      m.remove();
-      window.location.reload();
-    };
-
-    renderChips(); renderSlots();
-  }
-
-  injectBar();
-  setInterval(refreshTopStatus, 5000);
-  setTimeout(refreshTopStatus, 600);
-})();
-</script>
-</body>
-</html>
-
+      document.getElementById('wSlots').innerHTML = h || '<div styl
