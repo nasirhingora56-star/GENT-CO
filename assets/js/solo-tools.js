@@ -17,7 +17,7 @@
         '</div>' +
       '</div>';
     document.body.insertBefore(bar, document.body.firstChild);
-    document.getElementById('openWalkInBtn').onclick = openWalkInModal;
+    document.getElementById('openWalkInBtn').onclick = function () { if (window.openFastWalkIn) window.openFastWalkIn(); };
     document.getElementById('openBakiBtn').onclick = openBakiModal;
   }
 
@@ -75,7 +75,6 @@
           '<button id="bClose" style="background:#2B1B12;color:#C5A059;border:1px solid #5C4535;padding:5px 12px;border-radius:8px;cursor:pointer;">✕</button>' +
         '</div>' +
         '<div style="background:#2B1B12;border:1px solid #5C4535;border-radius:12px;padding:12px;margin-bottom:14px;">' +
-          '<div style="font-size:11px;font-weight:800;color:#C5A059;margin-bottom:8px;">+ ADD DIRECT BAKI / PART-PAYMENT • નવી બાકી ઉમેરો</div>' +
           '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">' +
             '<input id="bkName" placeholder="Customer Name / નામ" style="padding:10px;border-radius:8px;border:1px solid #5C4535;background:#1F130C;color:#FFF;" />' +
             '<input id="bkPhone" type="tel" maxlength="10" placeholder="10-digit Mobile" style="padding:10px;border-radius:8px;border:1px solid #5C4535;background:#1F130C;color:#FFF;" />' +
@@ -94,21 +93,15 @@
     document.getElementById('bClose').onclick = function () { m.remove(); };
 
     document.getElementById('bkAddBtn').onclick = async function () {
-      var errBox = document.getElementById('bkErr');
-      errBox.textContent = '';
+      var errBox = document.getElementById('bkErr'); errBox.textContent = '';
       var nm = document.getElementById('bkName').value.trim();
       var ph = document.getElementById('bkPhone').value.replace(/\D/g, '');
       var nt = document.getElementById('bkNote').value.trim() || 'Grooming Baki';
       var totAmt = Number(document.getElementById('bkTot').value || 0);
       var paidNow = Number(document.getElementById('bkPaidNow').value || 0);
-      if (!nm || totAmt <= 0 || paidNow >= totAmt) {
-        errBox.textContent = 'Enter name, Total Bill ₹, and Paid ₹ less than Total Bill.';
-        return;
-      }
+      if (!nm || totAmt <= 0 || paidNow >= totAmt) { errBox.textContent = 'Enter name, Total Bill ₹, and Paid ₹ less than Total Bill.'; return; }
 
-      var btn = document.getElementById('bkAddBtn');
-      btn.textContent = '...'; btn.disabled = true;
-
+      var btn = document.getElementById('bkAddBtn'); btn.textContent = '...'; btn.disabled = true;
       try {
         var usePh = (ph.length === 10) ? ph : ('90000' + Math.floor(10000 + Math.random() * 89999));
         var ex = await c.from('customers').select('id').eq('phone', usePh).limit(1);
@@ -118,188 +111,84 @@
           if (ins.error) ins = await c.from('customers').insert([{ name: nm, phone: usePh }]).select('id').single();
           if (ins.data) cid = ins.data.id;
         }
-
         var sRes = await c.from('services').select('id').limit(1);
         var defaultSvcId = (sRes.data && sRes.data.length) ? sRes.data[0].id : null;
-
-        var dt = OakUtils.getISTTodayString();
-        var payStatus = paidNow > 0 ? 'partial' : 'baki';
         var payload = {
           customer_id: cid, customer_name: nm, customer_phone: usePh,
-          service_name: nt, appointment_date: dt, start_time: '12:00:00', end_time: '12:15:00',
+          service_name: nt, appointment_date: OakUtils.getISTTodayString(), start_time: '12:00:00', end_time: '12:15:00',
           service_price: totAmt, paid_amount: paidNow, duration_minutes: 15,
-          status: 'completed', payment_status: payStatus, booking_code: 'BK-' + Math.floor(1000 + Math.random() * 9000)
+          status: 'completed', payment_status: paidNow > 0 ? 'partial' : 'baki', booking_code: 'BK-' + Math.floor(1000 + Math.random() * 9000)
         };
         if (defaultSvcId) payload.service_id = defaultSvcId;
-
         var res = await c.from('appointments').insert([payload]);
-        if (res.error) {
-          errBox.textContent = 'Error: ' + res.error.message;
-        } else {
-          document.getElementById('bkName').value = '';
-          document.getElementById('bkPhone').value = '';
-          document.getElementById('bkNote').value = '';
-          document.getElementById('bkTot').value = '';
-          document.getElementById('bkPaidNow').value = '';
-          await renderBakiRows();
-          await refreshTopStatus();
+        if (res.error) errBox.textContent = res.error.message;
+        else {
+          ['bkName', 'bkPhone', 'bkNote', 'bkTot', 'bkPaidNow'].forEach(function (id) { document.getElementById(id).value = ''; });
+          await renderBakiRows(); await refreshTopStatus();
         }
-      } finally {
-        btn.textContent = 'SAVE'; btn.disabled = false;
-      }
+      } finally { btn.textContent = 'SAVE'; btn.disabled = false; }
     };
 
     var groupedList = [];
-
     async function renderBakiRows() {
       var r = await c.from('appointments').select('*').in('payment_status', ['baki', 'partial']).neq('status', 'cancelled').order('created_at', { ascending: true });
       var rows = (r.data || []).filter(function (a) { return Number(a.service_price || 0) > Number(a.paid_amount || 0); });
       var box = document.getElementById('bakiList');
-      if (!rows.length) {
-        box.innerHTML = '<p style="color:#6EE7B7;text-align:center;padding:24px;">✨ કોઈ બાકી નથી! All accounts clear.</p>';
-        return;
-      }
+      if (!rows.length) { box.innerHTML = '<p style="color:#6EE7B7;text-align:center;padding:24px;">✨ કોઈ બાકી નથી! All accounts clear.</p>'; return; }
 
       var map = {};
       rows.forEach(function (a) {
         var cleanPh = String(a.customer_phone || '').replace(/\D/g, '');
         var hasRealPh = (cleanPh.length === 10 && !cleanPh.startsWith('90000'));
         var key = hasRealPh ? ('PH_' + cleanPh) : ('NM_' + String(a.customer_name || 'Guest').trim().toLowerCase());
-        if (!map[key]) {
-          map[key] = {
-            name: a.customer_name || 'Guest',
-            phone: hasRealPh ? cleanPh : '',
-            totalBill: 0, totalPaid: 0, totalDue: 0,
-            details: [], items: []
-          };
-        }
-        var tot = Number(a.service_price || 0);
-        var pd = Number(a.paid_amount || 0);
-        var rem = tot - pd;
-        map[key].totalBill += tot;
-        map[key].totalPaid += pd;
-        map[key].totalDue += rem;
+        if (!map[key]) map[key] = { name: a.customer_name || 'Guest', phone: hasRealPh ? cleanPh : '', totalBill: 0, totalPaid: 0, totalDue: 0, details: [], items: [] };
+        var tot = Number(a.service_price || 0), pd = Number(a.paid_amount || 0), rem = tot - pd;
+        map[key].totalBill += tot; map[key].totalPaid += pd; map[key].totalDue += rem;
         if (hasRealPh && !map[key].phone) map[key].phone = cleanPh;
         map[key].details.push((a.service_name || 'Service') + ' (₹' + rem + ')');
         map[key].items.push({ id: a.id, tot: tot, pd: pd, rem: rem });
       });
 
       groupedList = Object.keys(map).map(function (k) { return map[k]; });
-
       box.innerHTML = groupedList.map(function (g, idx) {
         var waMsg = 'Hello ' + g.name + ', GENT & CO ma tamaru kul ₹' + g.totalDue + ' (' + g.details.join(', ') + ') baki che. • તમારું કુલ ₹' + g.totalDue + ' બાકી છે.';
-        var waLink = g.phone
-          ? '<a href="https://wa.me/91' + g.phone + '?text=' + encodeURIComponent(waMsg) + '" target="_blank" style="background:#10B981;color:#06281E;padding:7px 10px;border-radius:6px;font-size:11px;font-weight:800;text-decoration:none;">WhatsApp</a>'
-          : '';
+        var waLink = g.phone ? '<a href="https://wa.me/91' + g.phone + '?text=' + encodeURIComponent(waMsg) + '" target="_blank" style="background:#10B981;color:#06281E;padding:7px 10px;border-radius:6px;font-size:11px;font-weight:800;text-decoration:none;">WhatsApp</a>' : '';
         return '<div style="background:#2B1B12;border:1px solid #5C4535;border-radius:10px;padding:12px;margin-bottom:8px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">' +
-          '<div style="flex:1;min-width:200px;"><strong style="font-size:16px;color:#FFF;">' + g.name + '</strong> <span style="color:#FCA5A5;font-weight:800;">(Total Due: ₹' + g.totalDue + ')</span><br>' +
-          '<small style="color:#E8CFA0;">' + g.details.join(' + ') + '</small><br>' +
-          '<small style="color:#B8A99A;">Total Bill: ₹' + g.totalBill + ' • Paid: ₹' + g.totalPaid + (g.phone ? (' • 📱 ' + g.phone) : '') + '</small></div>' +
-          '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
-            waLink +
+          '<div style="flex:1;min-width:200px;"><strong style="font-size:16px;color:#FFF;">' + g.name + '</strong> <span style="color:#FCA5A5;font-weight:800;">(Total Due: ₹' + g.totalDue + ')</span><br><small style="color:#E8CFA0;">' + g.details.join(' + ') + '</small><br><small style="color:#B8A99A;">Bill: ₹' + g.totalBill + ' • Paid: ₹' + g.totalPaid + '</small></div>' +
+          '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' + waLink +
             '<button data-idx="' + idx + '" class="partPayBtn" style="background:#2563EB;color:#FFF;border:none;padding:7px 10px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;">+ PART PAY</button>' +
             '<button data-idx="' + idx + '" class="clearBakiBtn" style="background:#C5A059;color:#1A110B;border:none;padding:7px 11px;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;">✓ FULL PAID</button>' +
-          '</div>' +
-        '</div>';
+          '</div></div>';
       }).join('');
 
       document.querySelectorAll('.partPayBtn').forEach(function (btn) {
         btn.onclick = async function () {
           var g = groupedList[Number(btn.getAttribute('data-idx'))];
-          if (!g) return;
-          var addStr = prompt(g.name + ' • Total Due: ₹' + g.totalDue + '\nEnter Part Payment received ₹ (કેટલા ₹ જમા થયા?):');
-          if (!addStr) return;
-          var leftToApply = Number(addStr);
-          if (isNaN(leftToApply) || leftToApply <= 0) { alert('Enter valid amount.'); return; }
-
+          var addStr = prompt(g.name + ' • Total Due: ₹' + g.totalDue + '\nEnter Part Payment received ₹:');
+          var leftToApply = Number(addStr || 0);
+          if (!addStr || isNaN(leftToApply) || leftToApply <= 0) return;
           for (var i = 0; i < g.items.length && leftToApply > 0; i++) {
-            var it = g.items[i];
-            var payHere = Math.min(it.rem, leftToApply);
-            var newPaid = it.pd + payHere;
-            var newStatus = (newPaid >= it.tot) ? 'paid' : 'partial';
-            await c.from('appointments').update({ payment_status: newStatus, paid_amount: newPaid }).eq('id', it.id);
+            var it = g.items[i], payHere = Math.min(it.rem, leftToApply), newPaid = it.pd + payHere;
+            await c.from('appointments').update({ payment_status: (newPaid >= it.tot) ? 'paid' : 'partial', paid_amount: newPaid }).eq('id', it.id);
             leftToApply -= payHere;
           }
-          await renderBakiRows();
-          await refreshTopStatus();
+          await renderBakiRows(); await refreshTopStatus();
         };
       });
 
       document.querySelectorAll('.clearBakiBtn').forEach(function (btn) {
         btn.onclick = async function () {
           var g = groupedList[Number(btn.getAttribute('data-idx'))];
-          if (!g) return;
-          for (var i = 0; i < g.items.length; i++) {
-            var it = g.items[i];
-            await c.from('appointments').update({ payment_status: 'paid', paid_amount: it.tot }).eq('id', it.id);
-          }
-          await renderBakiRows();
-          await refreshTopStatus();
+          for (var i = 0; i < g.items.length; i++) await c.from('appointments').update({ payment_status: 'paid', paid_amount: g.items[i].tot }).eq('id', g.items[i].id);
+          await renderBakiRows(); await refreshTopStatus();
         };
       });
     }
-
     renderBakiRows();
   }
 
-  async function openWalkInModal() {
-    var c = db();
-    if (!c) return;
-    var sRes = await c.from('services').select('*').order('created_at', { ascending: true });
-    var svcs = (sRes.data || []).filter(function (s) { return s.is_active !== false; });
-    var sel = [], selTime = '', payMode = 'unpaid';
-
-    var old = document.getElementById('walkInMod'); if (old) old.remove();
-    var m = document.createElement('div'); m.id = 'walkInMod';
-    m.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(12,8,5,0.9);display:flex;align-items:center;justify-content:center;padding:12px;';
-    m.innerHTML =
-      '<div style="width:96%;max-width:620px;background:#FAF7F2;border:2px solid #C5A059;border-radius:18px;overflow:hidden;max-height:94vh;display:flex;flex-direction:column;">' +
-        '<div style="background:#1F130C;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">' +
-          '<strong style="color:#C5A059;font-size:18px;">⚡ Fast Walk-In • 2-Tap Entry</strong>' +
-          '<button id="wClose" style="background:#2B1B12;color:#C5A059;border:1px solid #5C4535;padding:5px 12px;border-radius:8px;cursor:pointer;">✕</button>' +
-        '</div>' +
-        '<div style="padding:16px;overflow-y:auto;color:#1A110B;">' +
-          '<div style="font-size:12px;font-weight:900;margin-bottom:6px;color:#5C4535;">1. TAP SERVICE (કયું કામ?)</div>' +
-          '<div id="wSvcs" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;"></div>' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
-            '<span style="font-size:12px;font-weight:900;color:#5C4535;">2. TIME (Auto-Selected Next Free)</span>' +
-            '<span style="font-size:11px;font-weight:800;background:#10B981;color:#052E16;padding:2px 8px;border-radius:20px;">⚡ Next Free Ready</span>' +
-          '</div>' +
-          '<div id="wSlots" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px;max-height:115px;overflow-y:auto;"></div>' +
-          '<div style="font-size:12px;font-weight:900;margin-bottom:6px;color:#5C4535;">3. CUSTOMER (Optional • ખાલી છોડી શકો)</div>' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">' +
-            '<input id="wPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="Mobile (Auto-fills Name)" style="padding:11px;border-radius:8px;border:1.5px solid #C5A059;font-weight:700;" />' +
-            '<input id="wName" placeholder="Name (Default: Guest)" style="padding:11px;border-radius:8px;border:1.5px solid #C5A059;font-weight:700;" />' +
-          '</div>' +
-          '<div style="font-size:12px;font-weight:900;margin-bottom:6px;color:#5C4535;">4. PAYMENT (1-Tap)</div>' +
-          '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px;">' +
-            '<button type="button" data-m="unpaid" class="wPayBtn" style="padding:9px 4px;border-radius:8px;border:1.5px solid #1F130C;background:#1F130C;color:#C5A059;font-size:11px;font-weight:900;cursor:pointer;">After Cut</button>' +
-            '<button type="button" data-m="paid" class="wPayBtn" style="padding:9px 4px;border-radius:8px;border:1.5px solid #1F130C;background:#FFF;color:#1A110B;font-size:11px;font-weight:900;cursor:pointer;">✓ Full Paid</button>' +
-            '<button type="button" data-m="baki" class="wPayBtn" style="padding:9px 4px;border-radius:8px;border:1.5px solid #1F130C;background:#FFF;color:#1A110B;font-size:11px;font-weight:900;cursor:pointer;">📒 Baki</button>' +
-            '<button type="button" data-m="partial" class="wPayBtn" style="padding:9px 4px;border-radius:8px;border:1.5px solid #1F130C;background:#FFF;color:#1A110B;font-size:11px;font-weight:900;cursor:pointer;">½ Part Pay</button>' +
-          '</div>' +
-          '<input id="wPaidAmt" type="number" inputmode="numeric" placeholder="કેટલા ₹ જમા થયા? (Enter Paid ₹)" style="display:none;width:100%;box-sizing:border-box;padding:11px;border-radius:8px;border:2px solid #2563EB;margin-bottom:10px;font-weight:800;" />' +
-          '<div id="wErr" style="color:#B00020;font-size:12px;font-weight:800;margin-bottom:8px;"></div>' +
-          '<button id="wSave" style="width:100%;background:#1F130C;color:#C5A059;border:2px solid #C5A059;padding:15px;border-radius:12px;font-size:16px;font-weight:900;cursor:pointer;">⚡ ADD TO QUEUE</button>' +
-        '</div>' +
-      '</div>';
-    document.body.appendChild(m);
-    document.getElementById('wClose').onclick = function () { m.remove(); };
-
-    document.getElementById('wPhone').oninput = async function () {
-      var ph = this.value.replace(/\D/g, '');
-      if (ph.length === 10) {
-        var ex = await c.from('customers').select('full_name,name').eq('phone', ph).limit(1);
-        if (ex.data && ex.data.length) {
-          var foundName = ex.data[0].full_name || ex.data[0].name;
-          if (foundName && !document.getElementById('wName').value.trim()) {
-            document.getElementById('wName').value = foundName;
-          }
-        }
-      }
-    };
-
-    document.querySelectorAll('.wPayBtn').forEach(function (b) {
-      b.onclick = function () {
-        payMode = b.getAttribute('data-m');
-        document.querySelector
+  injectBar();
+  setInterval(refreshTopStatus, 5000);
+  setTimeout(refreshTopStatus, 600);
+})();
+          
