@@ -306,10 +306,10 @@
       st.textContent =
         '@property --gent-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }' +
         '@keyframes gentBorderTrace { 0% { --gent-angle: 0deg; } 100% { --gent-angle: 360deg; } }' +
-        '.gent-border-btn { position: relative !important; border: 2px solid transparent !important; border-radius: 10px !important; background-clip: padding-box, border-box !important; background-origin: padding-box, border-box !important; animation: gentBorderTrace 2.2s linear infinite !important; }' +
-        '.gent-border-gold { background-image: linear-gradient(#C5A059, #C5A059), conic-gradient(from var(--gent-angle), #C5A059 0%, #C5A059 68%, #090604 82%, #090604 92%, #C5A059 100%) !important; }' +
-        '.gent-border-dark { background-image: linear-gradient(#1F130C, #1F130C), conic-gradient(from var(--gent-angle), #3E2C1E 0%, #3E2C1E 50%, #C5A059 72%, #FFF3D1 84%, #090604 94%, #3E2C1E 100%) !important; box-shadow: 0 4px 14px rgba(197,160,89,0.4) !important; }' +
-        '.gent-border-menu { background-image: linear-gradient(#2B1B12, #2B1B12), conic-gradient(from var(--gent-angle), #5C4535 0%, #5C4535 50%, #C5A059 72%, #FFF3D1 84%, #090604 94%, #5C4535 100%) !important; box-shadow: 0 4px 14px rgba(197,160,89,0.35) !important; }';
+        '.gent-border-btn { position: relative !important; border: 2.5px solid transparent !important; border-radius: 10px !important; background-clip: padding-box, border-box !important; background-origin: padding-box, border-box !important; animation: gentBorderTrace 2.2s linear infinite !important; }' +
+        '.gent-border-gold { color: #1A110B !important; background-image: linear-gradient(#C5A059, #C5A059), conic-gradient(from var(--gent-angle), #C5A059 0%, #C5A059 64%, #090604 80%, #090604 92%, #C5A059 100%) !important; }' +
+        '.gent-border-dark { color: #F7F3EB !important; background-image: linear-gradient(#1F130C, #1F130C), conic-gradient(from var(--gent-angle), #3E2C1E 0%, #3E2C1E 45%, #C5A059 70%, #FFF3D1 84%, #090604 94%, #3E2C1E 100%) !important; box-shadow: 0 4px 16px rgba(197,160,89,0.45) !important; }' +
+        '.gent-border-menu { color: #F7F3EB !important; background-image: linear-gradient(#2B1B12, #2B1B12), conic-gradient(from var(--gent-angle), #5C4535 0%, #5C4535 45%, #C5A059 70%, #FFF3D1 84%, #090604 94%, #5C4535 100%) !important; box-shadow: 0 4px 16px rgba(197,160,89,0.4) !important; }';
       document.head.appendChild(st);
     }
 
@@ -329,10 +329,10 @@
     }
 
     function applyBorders() {
-      document.querySelectorAll('a, button, div[data-id], div[onclick], [role="button"]').forEach(function (el) {
+      document.querySelectorAll('a, button, div').forEach(function (el) {
         var txt = String(el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
 
-        // 1. Hero ke 3 main buttons
+        // 1. Main buttons
         if (el.tagName === 'A' || el.tagName === 'BUTTON') {
           if (txt === 'reserve your chair' || txt.indexOf('book selected') !== -1 || txt.indexOf('confirm booking') !== -1) {
             el.classList.add('gent-border-btn', 'gent-border-gold');
@@ -344,10 +344,10 @@
           }
         }
 
-        // 2. Voice booking aur Normal booking ke selected service/time boxes
+        // 2. Modal ke andar selected service/slot boxes
         var inModal = el.closest('#voiceMod, [id*="Modal"], [id*="modal"], .fixed');
-        if (inModal && (el.tagName === 'BUTTON' || el.hasAttribute('data-id') || el.hasAttribute('data-t') || el.classList.contains('vSvcCard') || el.classList.contains('vSlotCard'))) {
-          if (el.id === 'vReplayBtn' || el.id === 'vCloseBtn' || el.id === 'vConfirmBtn' || txt === '✕' || txt === 'cancel') return;
+        if (inModal && el.children.length <= 4 && el.offsetHeight > 28 && el.offsetHeight < 140) {
+          if (el.id === 'vReplayBtn' || el.id === 'vCloseBtn' || el.id === 'vConfirmBtn' || txt === '✕' || txt === 'cancel' || txt.indexOf('service(s)') !== -1) return;
           if (isDarkSelected(el)) {
             if (txt.indexOf('✓') === 0 && (el.style.background || '').indexOf('1f130c') === -1) {
               el.classList.add('gent-border-btn', 'gent-border-menu');
@@ -364,10 +364,10 @@
     applyBorders();
     document.addEventListener('click', function () {
       setTimeout(applyBorders, 10);
-      setTimeout(applyBorders, 80);
+      setTimeout(applyBorders, 90);
       setTimeout(applyBorders, 250);
     });
-    setInterval(applyBorders, 400);
+    setInterval(applyBorders, 350);
   }
 
   if (document.readyState === 'loading') {
