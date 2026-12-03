@@ -36,9 +36,13 @@
     return h12 + ':' + rm + ' ' + ampm;
   }
 
-  // 1. TOP HEADER "MY BOOKING" BUTTON & POPUP MODAL (NO SCROLLING NEEDED)
+  // 1. TOP HEADER "MY BOOKING" BUTTON -> OPENS SEARCH & CANCEL POPUP
   function injectTopMenuButton() {
-    if (document.getElementById('topMyBookingBtn')) return;
+    var existing = document.getElementById('topMyBookingBtn');
+    if (existing) {
+      existing.onclick = window.openGentMyBookingModal;
+      return;
+    }
     var header = document.querySelector('header, nav');
     if (!header) return;
 
@@ -46,37 +50,22 @@
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.id = 'topMyBookingBtn';
-    btn.textContent = 'My Booking';
+    btn.textContent = 'MY BOOKING';
     btn.style.cssText =
       'background:#1F130C;color:#C5A059;border:1.5px solid #C5A059;' +
       'padding:6px 12px;border-radius:8px;font-size:11px;font-weight:800;' +
-      'letter-spacing:0.8px;text-transform:uppercase;cursor:pointer;margin-right:10px;';
+      'letter-spacing:0.8px;cursor:pointer;margin-right:10px;position:relative;z-index:50;';
 
-    btn.onclick = openMyBookingModal;
+    btn.onclick = window.openGentMyBookingModal;
 
     if (menuIcon && menuIcon.parentElement) {
       menuIcon.parentElement.insertBefore(btn, menuIcon);
     } else {
       header.appendChild(btn);
     }
-
-    // Also add "My Booking" inside slide-out drawer/menu if opened
-    var navLinks = document.querySelectorAll('nav a, aside a, .drawer a, .mobile-menu a');
-    if (navLinks.length && !document.getElementById('drawerMyBookingLink')) {
-      var lastLink = navLinks[navLinks.length - 1];
-      var clone = lastLink.cloneNode(true);
-      clone.id = 'drawerMyBookingLink';
-      clone.href = '#';
-      clone.textContent = 'My Booking / Cancel';
-      clone.onclick = function (e) {
-        e.preventDefault();
-        openMyBookingModal();
-      };
-      lastLink.parentElement.appendChild(clone);
-    }
   }
 
-  function openMyBookingModal() {
+  window.openGentMyBookingModal = function () {
     var old = document.getElementById('gentBookingModal');
     if (old) old.remove();
 
@@ -84,21 +73,22 @@
     var modal = document.createElement('div');
     modal.id = 'gentBookingModal';
     modal.style.cssText =
-      'position:fixed;inset:0;z-index:9999;background:rgba(15,10,6,0.82);' +
+      'position:fixed;inset:0;z-index:99999;background:rgba(15,10,6,0.85);' +
       'display:flex;align-items:center;justify-content:center;padding:16px;';
 
     modal.innerHTML =
-      '<div style="width:100%;max-width:460px;background:#1F130C;border:1.5px solid #C5A059;border-radius:16px;padding:20px;color:#F7F3EB;box-shadow:0 20px 45px rgba(0,0,0,0.5);max-height:85vh;overflow-y:auto;">' +
+      '<div style="width:100%;max-width:460px;background:#1F130C;border:1.5px solid #C5A059;border-radius:16px;padding:20px;color:#F7F3EB;box-shadow:0 20px 45px rgba(0,0,0,0.6);max-height:85vh;overflow-y:auto;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
           '<div>' +
             '<div style="font-size:10px;letter-spacing:2px;color:#C5A059;font-weight:700;">GENT & CO • INSTANT ACCESS</div>' +
-            '<h3 style="font-family:Georgia,serif;font-size:20px;color:#FFF;margin:2px 0 0;">My Bookings</h3>' +
+            '<h3 style="font-family:Georgia,serif;font-size:20px;color:#FFF;margin:2px 0 0;">Search & Cancel Booking</h3>' +
           '</div>' +
-          '<button type="button" id="closeGentModalBtn" style="background:#2B1B12;color:#C5A059;border:1px solid #5C4535;width:32px;height:32px;border-radius:8px;font-size:16px;cursor:pointer;">✕</button>' +
+          '<button type="button" id="closeGentModalBtn" style="background:#2B1B12;color:#C5A059;border:1px solid #5C4535;width:34px;height:34px;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;">✕</button>' +
         '</div>' +
+        '<p style="font-size:12px;color:#B8A99A;margin-bottom:10px;">अपना 10-डिजिट मोबाइल नंबर डालकर अपनी बुकिंग देखें या कैंसिल करें:</p>' +
         '<div style="display:flex;gap:8px;margin-bottom:14px;">' +
-          '<input type="tel" id="modalLookupPhone" maxlength="10" value="' + savedPh + '" placeholder="10-digit Mobile Number" style="flex:1;padding:10px 12px;border-radius:10px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;font-size:14px;" />' +
-          '<button type="button" id="modalLookupBtn" style="background:linear-gradient(135deg,#E8CFA0,#C5A059);color:#1A110B;border:none;padding:10px 16px;border-radius:10px;font-size:12px;font-weight:800;cursor:pointer;">CHECK</button>' +
+          '<input type="tel" id="modalLookupPhone" maxlength="10" value="' + savedPh + '" placeholder="10-digit Mobile Number" style="flex:1;padding:11px 12px;border-radius:10px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;font-size:14px;" />' +
+          '<button type="button" id="modalLookupBtn" style="background:linear-gradient(135deg,#E8CFA0,#C5A059);color:#1A110B;border:none;padding:11px 16px;border-radius:10px;font-size:12px;font-weight:800;cursor:pointer;">SEARCH</button>' +
         '</div>' +
         '<div id="modalLookupResult"></div>' +
       '</div>';
@@ -107,24 +97,24 @@
 
     document.getElementById('closeGentModalBtn').onclick = function () { modal.remove(); };
     modal.onclick = function (e) { if (e.target === modal) modal.remove(); };
-    document.getElementById('modalLookupBtn').onclick = lookupModalBookings;
+    document.getElementById('modalLookupBtn').onclick = window.lookupGentModalBookings;
 
-    if (savedPh.length === 10) lookupModalBookings();
-  }
+    if (savedPh.length === 10) window.lookupGentModalBookings();
+  };
 
-  async function lookupModalBookings() {
+  window.lookupGentModalBookings = async function () {
     var inp = document.getElementById('modalLookupPhone');
     var resBox = document.getElementById('modalLookupResult');
     if (!inp || !resBox) return;
 
     var ph = inp.value.replace(/\D/g, '');
     if (ph.length !== 10) {
-      resBox.innerHTML = '<p style="color:#FCA5A5;font-size:13px;">कृपया 10-डिजिट मोबाइल नंबर डालें।</p>';
+      resBox.innerHTML = '<p style="color:#FCA5A5;font-size:13px;">कृपया सही 10-डिजिट मोबाइल नंबर डालें।</p>';
       return;
     }
 
     localStorage.setItem('gent_cust_phone', ph);
-    resBox.innerHTML = '<p style="color:#E8CFA0;font-size:13px;">Loading bookings...</p>';
+    resBox.innerHTML = '<p style="color:#E8CFA0;font-size:13px;">Searching bookings...</p>';
 
     var client = getClient();
     if (!client) return;
@@ -139,7 +129,7 @@
     });
 
     if (!active.length) {
-      resBox.innerHTML = '<p style="color:#B8A99A;font-size:13px;">इस नंबर पर कोई एक्टिव बुकिंग नहीं है।</p>';
+      resBox.innerHTML = '<p style="color:#B8A99A;font-size:13px;">इस नंबर पर अभी कोई एक्टिव बुकिंग नहीं है।</p>';
       return;
     }
 
@@ -156,23 +146,33 @@
         '<button type="button" onclick="cancelGuestBookingById(\'' + a.id + '\')" style="background:#991B1B;color:#FFF;border:none;padding:8px 12px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;">Cancel</button>' +
       '</div>';
     }).join('');
+  };
+
+  // 2. DIRECT GOOGLE CALENDAR LINK (NO FILE DOWNLOAD NEEDED ON ANDROID)
+  function buildGoogleCalendarUrl(dateStr, startTime, serviceName, code) {
+    var cleanDate = String(dateStr || '').replace(/-/g, '');
+    var parts = String(startTime || '12:00').split(':');
+    var hh = parts[0].padStart(2, '0');
+    var mm = parts[1].padStart(2, '0');
+    var endTotal = (parseInt(hh, 10) * 60) + parseInt(mm, 10) + 30;
+    var eH = String(Math.floor(endTotal / 60) % 24).padStart(2, '0');
+    var eM = String(endTotal % 60).padStart(2, '0');
+
+    var startIso = cleanDate + 'T' + hh + mm + '00';
+    var endIso = cleanDate + 'T' + eH + eM + '00';
+    var title = encodeURIComponent('GENT & CO Grooming (' + serviceName + ')');
+    var details = encodeURIComponent('Booking ID: ' + code + ' | Please arrive 10 minutes early at GENT & CO Men\'s Grooming Studio.');
+
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + title + '&dates=' + startIso + '/' + endIso + '&details=' + details;
   }
 
-  // 2. AUTOMATIC REMINDER SCHEDULER (BROWSER NOTIFICATION + AUTO-ALARM + CALENDAR ICS)
   function scheduleAutoReminder(appt) {
     if (!appt || !appt.appointment_date || !appt.start_time) return;
     var dateStr = String(appt.appointment_date).slice(0, 10);
     var parts = String(appt.start_time).split(':');
     var slotTime = new Date(dateStr + 'T' + parts[0].padStart(2, '0') + ':' + parts[1].padStart(2, '0') + ':00');
-    var remindAt = slotTime.getTime() - 10 * 60000; // 10 mins before
+    var remindAt = slotTime.getTime() - 10 * 60000;
     var delay = remindAt - Date.now();
-
-    localStorage.setItem('gent_active_reminder', JSON.stringify({
-      code: appt.booking_code,
-      time12: formatTime12(appt.start_time),
-      report12: formatReportTime12(appt.start_time),
-      remindAt: remindAt
-    }));
 
     if ('Notification' in window && Notification.permission === 'default') {
       Notification.requestPermission();
@@ -189,37 +189,6 @@
       }, delay);
     }
   }
-
-  window.downloadCalendarReminder = function (dateStr, startTime, serviceName, code) {
-    var parts = String(startTime || '12:00').split(':');
-    var cleanDate = String(dateStr).replace(/-/g, '');
-    var hh = parts[0].padStart(2, '0');
-    var mm = parts[1].padStart(2, '0');
-    var endH = String((parseInt(hh, 10) + 1) % 24).padStart(2, '0');
-
-    var ics = [
-      'BEGIN:VCALENDAR',
-      'VERSION:2.0',
-      'BEGIN:VEVENT',
-      'DTSTART:' + cleanDate + 'T' + hh + mm + '00',
-      'DTEND:' + cleanDate + 'T' + endH + mm + '00',
-      'SUMMARY:GENT & CO Grooming (' + serviceName + ')',
-      'DESCRIPTION:Booking ID: ' + code + ' - Please arrive 10 minutes early.',
-      'BEGIN:VALARM',
-      'TRIGGER:-PT10M',
-      'ACTION:DISPLAY',
-      'DESCRIPTION:GENT & CO Appointment in 10 minutes!',
-      'END:VALARM',
-      'END:VEVENT',
-      'END:VCALENDAR'
-    ].join('\r\n');
-
-    var blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-    var link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = 'GENT-CO-' + code + '.ics';
-    link.click();
-  };
 
   // 3. REMEMBER CUSTOMER INPUTS
   function handleRememberCustomer() {
@@ -336,6 +305,8 @@
         slotTime12 = timeMatch ? timeMatch[1].toUpperCase() : 'CONFIRMED';
       }
 
+      var gCalUrl = buildGoogleCalendarUrl(dateStr, rawTime, svcName, bookingId);
+
       var box = document.createElement('div');
       box.id = 'liveTokenConfirmBox';
       box.dataset.code = bookingId;
@@ -364,8 +335,8 @@
           '<span style="font-size:12px;color:#E8CFA0;line-height:1.4;"><strong>Auto-Reminder Active:</strong> You will be alerted 10 mins early (' + (reportTime12 || slotTime12) + ').</span>' +
         '</div>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
-          '<button type="button" onclick="downloadCalendarReminder(\'' + dateStr + '\',\'' + rawTime + '\',\'' + svcName.replace(/'/g, '') + '\',\'' + bookingId + '\')" style="background:rgba(197,160,89,0.2);border:1px solid #C5A059;color:#E8CFA0;padding:6px 12px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">📅 Save Phone Alarm</button>' +
-          '<button type="button" onclick="cancelGuestBookingByCode(\'' + bookingId + '\')" style="background:transparent;border:1px solid rgba(248,113,113,0.5);color:#FCA5A5;padding:6px 12px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">✕ Cancel Booking</button>' +
+          '<a href="' + gCalUrl + '" target="_blank" style="background:rgba(197,160,89,0.22);border:1px solid #C5A059;color:#E8CFA0;padding:7px 12px;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;display:inline-block;">📅 Set Google Calendar Alarm</a>' +
+          '<button type="button" onclick="cancelGuestBookingByCode(\'' + bookingId + '\')" style="background:transparent;border:1px solid rgba(248,113,113,0.5);color:#FCA5A5;padding:7px 12px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">✕ Cancel Booking</button>' +
         '</div>';
 
       var btnRow = waBtn.parentElement;
@@ -394,9 +365,9 @@
     var res = await client.from('appointments').update({ status: 'cancelled' }).eq('id', id);
     if (res.error) return alert('Error: ' + res.error.message);
     alert('✓ आपकी बुकिंग कैंसिल हो गई है।');
-    lookupModalBookings();
+    window.lookupGentModalBookings();
   };
 
   setInterval(enhanceConfirmationBox, 900);
 })();
-                                 
+                
