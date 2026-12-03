@@ -12,13 +12,22 @@
     } catch (e) {}
   }
 
+  function makeUUID() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (ch) {
+      var r = Math.random() * 16 | 0;
+      var v = ch === 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+  }
+
   function getIcon(name) {
     var n = String(name || '').toLowerCase();
     if (n.indexOf('hair') !== -1 && n.indexOf('beard') !== -1) return '💈';
+    if (n.indexOf('colour') !== -1 || n.indexOf('color') !== -1) return '🎨';
     if (n.indexOf('hair') !== -1) return '✂️';
     if (n.indexOf('beard') !== -1 || n.indexOf('bread') !== -1 || n.indexOf('shav') !== -1) return '🧔';
     if (n.indexOf('facial') !== -1 || n.indexOf('clean') !== -1) return '✨';
-    if (n.indexOf('colour') !== -1 || n.indexOf('color') !== -1) return '🎨';
     return '💺';
   }
 
@@ -34,6 +43,38 @@
       '</button>';
     document.body.insertBefore(bar, document.body.firstChild);
     document.getElementById('openVoiceBookBtn').onclick = openVoiceModal;
+  }
+
+  async function resolveCustomerId(c, nm, ph) {
+    var ex = await c.from('customers').select('*').eq('phone', ph).limit(1);
+    if (ex.data && ex.data.length && ex.data[0].id) {
+      return {
+        id: ex.data[0].id,
+        name: ex.data[0].full_name || ex.data[0].name || ex.data[0].customer_name || nm
+      };
+    }
+
+    var newId = makeUUID();
+    var attempts = [
+      { id: newId, full_name: nm, phone: ph },
+      { id: newId, name: nm, phone: ph },
+      { id: newId, customer_name: nm, phone: ph },
+      { id: newId, phone: ph }
+    ];
+
+    for (var i = 0; i < attempts.length; i++) {
+      var ins = await c.from('customers').insert([attempts[i]]);
+      if (!ins.error) {
+        return { id: newId, name: nm };
+      }
+    }
+
+    var lastApp = await c.from('appointments').select('customer_id').not('customer_id', 'is', null).limit(1);
+    if (lastApp.data && lastApp.data.length && lastApp.data[0].customer_id) {
+      return { id: lastApp.data[0].customer_id, name: nm };
+    }
+
+    return { id: null, name: nm };
   }
 
   async function openVoiceModal() {
@@ -144,7 +185,8 @@
       var err = document.getElementById('vErr');
       err.textContent = '';
       var ph = document.getElementById('vPhone').value.replace(/\D/g, '');
-      var nm = document.getElementById('vName').value.trim() || ('Guest ' + ph.slice(-4));
+      var typedName = document.getElementById('vName').value.trim();
+      var nm = typedName || ('Guest ' + ph.slice(-4));
       if (!selSvc || !selTime) { err.textContent = 'Select service and time first.'; return; }
       if (ph.length !== 10) {
         err.textContent = '10 અંકનો સાચો મોબાઈલ નંબર લખો!';
@@ -155,18 +197,8 @@
       var btn = document.getElementById('vConfirmBtn');
       btn.disabled = true; btn.textContent = '⏳ બુક થઈ રહ્યું છે...';
 
-      var ex = await c.from('customers').select('id,full_name,name').eq('phone', ph).limit(1);
-      var cid = null;
-      if (ex.data && ex.data.length) {
-        cid = ex.data[0].id;
-        if (!document.getElementById('vName').value.trim()) {
-          nm = ex.data[0].full_name || ex.data[0].name || nm;
-        }
-      } else {
-        var ins = await c.from('customers').insert([{ full_name: nm, phone: ph }]).select('id').single();
-        if (ins.error) ins = await c.from('customers').insert([{ name: nm, phone: ph }]).select('id').single();
-        if (ins.data) cid = ins.data.id;
-      }
+      var cust = await resolveCustomerId(c, nm, ph);
+      if (!typedName && cust.name) nm = cust.name;
 
       var dt = OakUtils.getISTTodayString();
       var dur = Number(selSvc.duration_minutes || 30);
@@ -174,7 +206,7 @@
       var code = 'GC-' + Math.floor(1000 + Math.random() * 9000);
 
       var res = await c.from('appointments').insert([{
-        customer_id: cid,
+        customer_id: cust.id,
         customer_name: nm,
         customer_phone: ph,
         service_id: selSvc.id,
@@ -215,4 +247,4 @@
     injectVoiceBanner();
   }
 })();
-                
+      
