@@ -59,19 +59,25 @@
     return { disp: disp, spoken: spoken };
   }
 
-  function injectVoiceBanner() {
+   function injectVoiceBanner() {
     if (document.getElementById('voiceAssistBar')) return;
     var bar = document.createElement('div');
     bar.id = 'voiceAssistBar';
-    bar.style.cssText = 'background:#1F130C;border-bottom:2px solid #C5A059;padding:12px 14px;text-align:center;position:sticky;top:0;z-index:9998;';
+    bar.style.cssText = 'background:#1F130C;border-bottom:2px solid #C5A059;padding:10px 12px;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;position:sticky;top:0;z-index:9998;';
+    var shareMsg = 'GENT & CO માં ઘરે બેઠા બુકિંગ કરવા નીચેની લિંક દબાવો:\n👉 https://gent-co.vercel.app';
     bar.innerHTML =
-      '<button type="button" id="openVoiceBookBtn" style="background:linear-gradient(135deg,#C5A059,#E8CFA0);color:#1A110B;border:none;padding:13px 24px;border-radius:50px;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.4);display:inline-flex;align-items:center;gap:10px;">' +
-        '<span style="font-size:22px;">🔊</span>' +
+      '<button type="button" id="openVoiceBookBtn" style="background:linear-gradient(135deg,#C5A059,#E8CFA0);color:#1A110B;border:none;padding:11px 18px;border-radius:50px;font-size:15px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:8px;">' +
+        '<span style="font-size:19px;">🔊</span>' +
         '<span>સાંભળીને બુક કરો</span>' +
-      '</button>';
+      '</button>' +
+      '<a href="https://wa.me/?text=' + encodeURIComponent(shareMsg) + '" target="_blank" style="background:#10B981;color:#052E16;padding:11px 16px;border-radius:50px;font-size:14px;font-weight:900;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">' +
+        '<span>📲</span>' +
+        '<span>લિંક શેર કરો</span>' +
+      '</a>';
     document.body.insertBefore(bar, document.body.firstChild);
     document.getElementById('openVoiceBookBtn').onclick = openVoiceModal;
-  }
+   }
+  
 
   async function resolveCustomerId(c, nm, ph) {
     var ex = await c.from('customers').select('*').eq('phone', ph).limit(1);
