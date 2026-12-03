@@ -9,6 +9,32 @@
     return c;
   }
 
+  function formatTime12(time24) {
+    if (!time24) return '';
+    var parts = String(time24).split(':');
+    var h = parseInt(parts[0], 10);
+    var m = parts[1] || '00';
+    if (isNaN(h)) return time24;
+    var ampm = h >= 12 ? 'PM' : 'AM';
+    var h12 = h % 12 || 12;
+    return h12 + ':' + m + ' ' + ampm;
+  }
+
+  function formatReportTime12(time24) {
+    if (!time24) return '';
+    var parts = String(time24).split(':');
+    var h = parseInt(parts[0], 10);
+    var m = parseInt(parts[1] || '0', 10);
+    if (isNaN(h)) return '';
+    var total = h * 60 + m - 10;
+    if (total < 0) total += 1440;
+    var rh = Math.floor(total / 60) % 24;
+    var rm = String(total % 60).padStart(2, '0');
+    var ampm = rh >= 12 ? 'PM' : 'AM';
+    var h12 = rh % 12 || 12;
+    return h12 + ':' + rm + ' ' + ampm;
+  }
+
   // 1. REMEMBER CUSTOMER NAME & PHONE
   function handleRememberCustomer() {
     var inputs = document.querySelectorAll('input');
@@ -21,7 +47,10 @@
         if (!inp.dataset.remBound) {
           inp.dataset.remBound = '1';
           var sp = localStorage.getItem('gent_cust_phone');
-          if (sp && !inp.value) inp.value = sp;
+          if (sp && !inp.value) {
+            inp.value = sp;
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+          }
           inp.addEventListener('input', function () {
             if (this.value.trim()) localStorage.setItem('gent_cust_phone', this.value.trim());
           });
@@ -30,7 +59,10 @@
         if (!inp.dataset.remBound) {
           inp.dataset.remBound = '1';
           var sn = localStorage.getItem('gent_cust_name');
-          if (sn && !inp.value) inp.value = sn;
+          if (sn && !inp.value) {
+            inp.value = sn;
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+          }
           inp.addEventListener('input', function () {
             if (this.value.trim()) localStorage.setItem('gent_cust_name', this.value.trim());
           });
@@ -39,7 +71,7 @@
     }
   }
 
-  // 2. LUXURY VIP PASS + CANCEL BUTTON ON CONFIRMATION SCREEN
+  // 2. LUXURY VIP PASS WITH APPOINTMENT TIME & SMART WAITING STATUS
   async function enhanceConfirmationBox() {
     handleRememberCustomer();
     injectMyBookingsLookup();
@@ -68,36 +100,52 @@
       for (var k = 0; k < oldAll.length; k++) oldAll[k].remove();
 
       var client = getClient();
-      var tokenNo = 1;
-      var aheadCount = 0;
-      var waitMins = 0;
-      var targetAppt = null;
+      var slotTime12 = '';
+      var reportTime12 = '';
+      var dateStr = '';
+      var waitStatus = 'CONFIRMED SLOT';
 
       if (client) {
-        var aRes = await client.from('appointments').select('*').order('created_at', { ascending: true });
-        var list = aRes.data || [];
-        targetAppt = list.find(function (x) { return x.booking_code === bookingId; });
-        var targetDate = targetAppt ? String(targetAppt.appointment_date || '').slice(0, 10) : '';
+        var aRes = await client.from('appointments').select('*').eq('booking_code', bookingId).limit(1);
+        var targetAppt = (aRes.data && aRes.data.length) ? aRes.data[0] : null;
 
-        var dayQueue = list.filter(function (x) {
-          return String(x.appointment_date || '').slice(0, 10) === targetDate && x.status !== 'cancelled';
-        });
-
-        for (var j = 0; j < dayQueue.length; j++) {
-          if (dayQueue[j].booking_code === bookingId) {
-            tokenNo = j + 1;
-            break;
+        if (targetAppt) {
+          if (targetAppt.customer_name) localStorage.setItem('gent_cust_name', targetAppt.customer_name);
+          if (targetAppt.customer_phone && targetAppt.customer_phone !== '0000000000') {
+            localStorage.setItem('gent_cust_phone', targetAppt.customer_phone);
           }
-          if (dayQueue[j].status !== 'completed') {
-            aheadCount++;
-            waitMins += Number(dayQueue[j].duration_minutes || 30);
+
+          dateStr = String(targetAppt.appointment_date || '').slice(0, 10);
+          slotTime12 = formatTime12(targetAppt.start_time);
+          reportTime12 = formatReportTime12(targetAppt.start_time);
+
+          // Calculate real waiting / countdown until their booked slot
+          var slotParts = String(targetAppt.start_time || '').split(':');
+          if (dateStr && slotParts.length >= 2) {
+            var slotDateObj = new Date(dateStr + 'T' + slotParts[0].padStart(2, '0') + ':' + slotParts[1].padStart(2, '0') + ':00');
+            var diffMins = Math.round((slotDateObj.getTime() - Date.now()) / 60000);
+
+            if (diffMins <= 0 && diffMins >= -30) {
+              waitStatus = '0 MIN • YOUR TURN NOW';
+            } else if (diffMins > 0 && diffMins < 60) {
+              waitStatus = 'IN ' + diffMins + ' MIN • ARRIVE BY ' + reportTime12;
+            } else if (diffMins >= 60 && diffMins < 1440) {
+              var hrs = Math.floor(diffMins / 60);
+              var remM = diffMins % 60;
+              waitStatus = hrs + ' HR ' + remM + ' MIN LEFT • ARRIVE BY ' + reportTime12;
+            } else if (diffMins >= 1440) {
+              waitStatus = 'SCHEDULED • ARRIVE BY ' + reportTime12;
+            } else {
+              waitStatus = 'SLOT RESERVED • ' + slotTime12;
+            }
           }
         }
       }
 
-      var waitText = aheadCount === 0
-        ? '0 MIN • NEXT ON CHAIR'
-        : '~' + waitMins + ' MIN (' + aheadCount + ' AHEAD)';
+      if (!slotTime12) {
+        var timeMatch = (document.body.innerText || '').match(/at\s+(\d{1,2}:\d{2}\s*[AP]M)/i);
+        slotTime12 = timeMatch ? timeMatch[1].toUpperCase() : 'CONFIRMED';
+      }
 
       var box = document.createElement('div');
       box.id = 'liveTokenConfirmBox';
@@ -109,22 +157,22 @@
         'color:#F7F3EB;text-align:left;';
 
       box.innerHTML =
-        '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(197,160,89,0.28);padding-bottom:12px;margin-bottom:12px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(197,160,89,0.28);padding-bottom:12px;margin-bottom:12px;gap:10px;">' +
           '<div>' +
-            '<div style="font-size:10px;letter-spacing:2.5px;color:#C5A059;font-weight:700;text-transform:uppercase;">GENT & CO • VIP QUEUE PASS</div>' +
-            '<div style="font-size:13px;color:#D6C7B2;margin-top:3px;">Live Studio Token</div>' +
+            '<div style="font-size:10px;letter-spacing:2.5px;color:#C5A059;font-weight:700;text-transform:uppercase;">GENT & CO • VIP RESERVATION PASS</div>' +
+            '<div style="font-size:13px;color:#D6C7B2;margin-top:3px;">Your Appointment Time' + (dateStr ? ' (' + dateStr + ')' : '') + '</div>' +
           '</div>' +
-          '<div style="background:linear-gradient(135deg,#E8CFA0,#C5A059);color:#1A110B;font-family:Georgia,serif;font-size:24px;font-weight:800;padding:4px 16px;border-radius:10px;letter-spacing:1px;">' +
-            '#' + tokenNo +
+          '<div style="background:linear-gradient(135deg,#E8CFA0,#C5A059);color:#1A110B;font-family:Georgia,serif;font-size:19px;font-weight:800;padding:6px 14px;border-radius:10px;letter-spacing:0.5px;white-space:nowrap;">' +
+            slotTime12 +
           '</div>' +
         '</div>' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
-          '<span style="font-size:12px;letter-spacing:1px;color:#B8A99A;text-transform:uppercase;">Estimated Wait</span>' +
-          '<span style="font-size:13px;font-weight:700;color:#6EE7B7;">● ' + waitText + '</span>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">' +
+          '<span style="font-size:11px;letter-spacing:1px;color:#B8A99A;text-transform:uppercase;">Slot Status</span>' +
+          '<span style="font-size:12px;font-weight:700;color:#6EE7B7;">● ' + waitStatus + '</span>' +
         '</div>' +
         '<div style="background:rgba(197,160,89,0.12);border:1px solid rgba(197,160,89,0.35);border-radius:8px;padding:9px 12px;display:flex;align-items:center;gap:8px;margin-bottom:10px;">' +
           '<span style="font-size:14px;">🕰️</span>' +
-          '<span style="font-size:12px;color:#E8CFA0;line-height:1.4;">Please arrive <strong>10 minutes prior</strong> to your slot for seamless grooming service.</span>' +
+          '<span style="font-size:12px;color:#E8CFA0;line-height:1.4;">Please arrive <strong>10 minutes early' + (reportTime12 ? ' (' + reportTime12 + ')' : '') + '</strong> for your grooming session.</span>' +
         '</div>' +
         '<div style="text-align:right;">' +
           '<button type="button" onclick="cancelGuestBookingByCode(\'' + bookingId + '\')" style="background:transparent;border:1px solid rgba(248,113,113,0.5);color:#FCA5A5;padding:5px 12px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">✕ Cancel This Booking</button>' +
@@ -159,7 +207,7 @@
     wrap.innerHTML =
       '<div style="font-size:10px;letter-spacing:2.5px;color:#C5A059;font-weight:700;text-transform:uppercase;">MANAGE RESERVATION</div>' +
       '<h3 style="font-family:Georgia,serif;font-size:22px;color:#FFF;margin:4px 0 8px;">Check or Cancel Your Booking</h3>' +
-      '<p style="font-size:13px;color:#B8A99A;margin-bottom:14px;">अपना 10-डिजिट मोबाइल नंबर डालकर अपनी बुकिंग का स्टेटस देखें या कैंसिल करें:</p>' +
+      '<p style="font-size:13px;color:#B8A99A;margin-bottom:14px;">अपना 10-डिजिट मोबाइल नंबर डालकर अपनी बुकिंग का समय देखें या कैंसिल करें:</p>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
         '<input type="tel" id="custLookupPhone" maxlength="10" value="' + savedPh + '" placeholder="Enter 10-digit Mobile Number" style="flex:1;min-width:200px;padding:11px 14px;border-radius:10px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;font-size:14px;" />' +
         '<button type="button" id="custLookupBtn" style="background:linear-gradient(135deg,#E8CFA0,#C5A059);color:#1A110B;border:none;padding:11px 18px;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;">FIND BOOKING</button>' +
@@ -204,7 +252,7 @@
     resBox.innerHTML = active.map(function (a) {
       var svc = svcMap[a.service_id] || a.service_name || 'Grooming Session';
       var dt = String(a.appointment_date || '').slice(0, 10);
-      var tm = String(a.start_time || '').slice(0, 5);
+      var tm = formatTime12(a.start_time);
       return '<div style="background:#2B1B12;border:1px solid #5C4535;border-radius:10px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
         '<div>' +
           '<div style="font-size:11px;color:#C5A059;font-weight:700;">' + (a.booking_code || 'CONFIRMED') + '</div>' +
@@ -238,3 +286,4 @@
 
   setInterval(enhanceConfirmationBox, 900);
 })();
+        
