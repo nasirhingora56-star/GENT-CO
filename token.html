@@ -147,7 +147,7 @@
     }
     .menu-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
       gap: 8px;
       margin-top: 10px;
     }
@@ -229,9 +229,7 @@
   <div class="promo-card">
     <span class="promo-tag">OUR SERVICES • रेट कार्ड</span>
     <h2 style="font-family:Georgia,serif;font-size:20px;color:#FFF;">✂️ Signature Grooming & Packages</h2>
-    <div class="menu-grid" id="tvMenuGrid">
-      <div class="menu-pill"><span>Loading menu...</span></div>
-    </div>
+    <div class="menu-grid" id="tvMenuGrid"></div>
   </div>
 
   <div class="qr-footer">
@@ -243,9 +241,8 @@
   </div>
 
   <script>
-    const SUPABASE_URL = "https://aeqjkkserdrygbhmdpyf.supabase.co";
-    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFlcWpra3NlcmRyeWdiaG1kcHlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQ2NjY5MzIsImV4cCI6MjA4MDI0MjkzMn0.3X16q_5vL0qR6m-3Z7P2rX5W1tZ2L9f8n5M4v3C2x1A";
-    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const SB_URL = "https://aeqjkkserdrygbhmdpyf.supabase.co";
+    const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFlcWpra3NlcmRyeWdiaG1kcHlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI2ODcxODMsImV4cCI6MjA4ODI2MzE4M30.tN_4-oW604_W8Q30p5S4wG7C4d05L1h159R4k3X8-0A";
 
     function updateClock() {
       const now = new Date();
@@ -271,93 +268,90 @@
       return (h % 12 || 12) + ':' + (p[1] || '00') + ' ' + (h >= 12 ? 'PM' : 'AM');
     }
 
+    async function sbFetch(path) {
+      const res = await fetch(SB_URL + "/rest/v1/" + path, {
+        headers: { "apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY }
+      });
+      return res.json();
+    }
+
     async function loadMenu() {
-      const { data } = await sb.from('services').select('*').order('created_at', { ascending: true });
-      const active = (data || []).filter(s => s.is_active !== false);
-      const grid = document.getElementById('tvMenuGrid');
-      if (active.length) {
-        grid.innerHTML = active.map(s =>
-          `<div class="menu-pill"><span>${s.name}</span><strong>₹${s.price}</strong></div>`
-        ).join('');
-      }
+      try {
+        const data = await sbFetch("services?select=*&order=created_at.asc");
+        const active = (Array.isArray(data) ? data : []).filter(s => s.is_active !== false);
+        const grid = document.getElementById('tvMenuGrid');
+        if (active.length) {
+          grid.innerHTML = active.map(s =>
+            `<div class="menu-pill"><span>${s.name}</span><strong>₹${s.price}</strong></div>`
+          ).join('');
+        }
+      } catch (e) {}
     }
 
     async function syncLiveDisplay() {
-      const dt = todayIST();
-      const now = new Date();
-      const nowMins = now.getHours() * 60 + now.getMinutes();
+      try {
+        const dt = todayIST();
+        const now = new Date();
+        const nowMins = now.getHours() * 60 + now.getMinutes();
 
-      const { data } = await sb
-        .from('appointments')
-        .select('*')
-        .eq('appointment_date', dt)
-        .order('start_time', { ascending: true });
+        const data = await sbFetch("appointments?select=*&appointment_date=eq." + dt + "&order=start_time.asc");
+        const allToday = (Array.isArray(data) ? data : []).filter(a => a.status !== 'cancelled');
+        document.getElementById('statTotal').textContent = allToday.length;
 
-      const allToday = (data || []).filter(a => a.status !== 'cancelled');
-      document.getElementById('statTotal').textContent = allToday.length;
+        const upcoming = [];
+        allToday.forEach((appt, idx) => {
+          appt._tokenNo = idx + 1;
+          const endM = timeToMins(appt.end_time) || (timeToMins(appt.start_time) + Number(appt.duration_minutes || 30));
+          if (appt.status !== 'completed' && endM > nowMins) {
+            upcoming.push(appt);
+          }
+        });
 
-      // Auto-complete slots whose end_time has already passed
-      const expiredIds = [];
-      const upcoming = [];
-
-      allToday.forEach((appt, idx) => {
-        appt._tokenNo = idx + 1;
-        const endM = timeToMins(appt.end_time) || (timeToMins(appt.start_time) + Number(appt.duration_minutes || 30));
-        if (appt.status === 'completed' || endM <= nowMins) {
-          if (appt.status !== 'completed') expiredIds.push(appt.id);
-        } else {
-          upcoming.push(appt);
+        if (!upcoming.length) {
+          document.getElementById('nowToken').textContent = '#OPEN';
+          document.getElementById('nowName').textContent = 'Chair Available Now';
+          document.getElementById('nowSvc').textContent = 'Walk-In or Scan QR to Book';
+          document.getElementById('statWaiting').textContent = '0';
+          document.getElementById('statWaitMin').textContent = '0 min';
+          document.getElementById('queueBadge').textContent = '0 Waiting';
+          document.getElementById('queueList').innerHTML = '<p style="color:var(--muted);font-size:13px;">अभी कोई वेटिंग नहीं है — सीधा नंबर लगेगा।</p>';
+          return;
         }
-      });
 
-      if (expiredIds.length) {
-        sb.from('appointments').update({ status: 'completed' }).in('id', expiredIds);
-      }
+        const current = upcoming[0];
+        const waiting = upcoming.slice(1);
 
-      if (!upcoming.length) {
-        document.getElementById('nowToken').textContent = '#OPEN';
-        document.getElementById('nowName').textContent = 'Chair Available Now';
-        document.getElementById('nowSvc').textContent = 'Walk-In or Scan QR to Book';
-        document.getElementById('statWaiting').textContent = '0';
-        document.getElementById('statWaitMin').textContent = '0 min';
-        document.getElementById('queueBadge').textContent = '0 Waiting';
-        document.getElementById('queueList').innerHTML = '<p style="color:var(--muted);font-size:13px;">अभी कोई वेटिंग नहीं है — सीधा नंबर लगेगा।</p>';
-        return;
-      }
+        document.getElementById('nowToken').textContent = '#' + current._tokenNo;
+        document.getElementById('nowName').textContent = current.customer_name || 'Guest';
+        document.getElementById('nowSvc').textContent = (current.service_name || 'Grooming') + ' • ' + format12(current.start_time);
 
-      const current = upcoming[0];
-      const waiting = upcoming.slice(1);
+        let cumWait = Number(current.duration_minutes || 30);
+        document.getElementById('statWaiting').textContent = waiting.length;
+        document.getElementById('statWaitMin').textContent = waiting.length ? ('~' + cumWait + ' min') : '0 min';
+        document.getElementById('queueBadge').textContent = waiting.length + ' Waiting';
 
-      document.getElementById('nowToken').textContent = '#' + current._tokenNo;
-      document.getElementById('nowName').textContent = current.customer_name || 'Guest';
-      document.getElementById('nowSvc').textContent = (current.service_name || 'Grooming') + ' • ' + format12(current.start_time);
-
-      let cumWait = Number(current.duration_minutes || 30);
-      document.getElementById('statWaiting').textContent = waiting.length;
-      document.getElementById('statWaitMin').textContent = waiting.length ? ('~' + cumWait + ' min') : '0 min';
-      document.getElementById('queueBadge').textContent = waiting.length + ' Waiting';
-
-      if (!waiting.length) {
-        document.getElementById('queueList').innerHTML = '<p style="color:var(--muted);font-size:13px;">अगला स्लॉट खाली है।</p>';
-      } else {
-        document.getElementById('queueList').innerHTML = waiting.map(w => {
-          const row = `<div class="q-item">
-            <div class="q-left">
-              <div class="q-num">#${w._tokenNo}</div>
-              <div>
-                <div class="q-name">${w.customer_name || 'Guest'}</div>
-                <div class="q-svc">${w.service_name || 'Grooming'}</div>
+        if (!waiting.length) {
+          document.getElementById('queueList').innerHTML = '<p style="color:var(--muted);font-size:13px;">अगला स्लॉट खाली है।</p>';
+        } else {
+          document.getElementById('queueList').innerHTML = waiting.map(w => {
+            const row = `<div class="q-item">
+              <div class="q-left">
+                <div class="q-num">#${w._tokenNo}</div>
+                <div>
+                  <div class="q-name">${w.customer_name || 'Guest'}</div>
+                  <div class="q-svc">${w.service_name || 'Grooming'}</div>
+                </div>
               </div>
-            </div>
-            <div class="q-right">
-              <div class="q-time">${format12(w.start_time)}</div>
-              <div class="q-wait">~${cumWait} min wait</div>
-            </div>
-          </div>`;
-          cumWait += Number(w.duration_minutes || 30);
-          return row;
-        }).join('');
-      }
+              <div class="q-right">
+                <div class="q-time">${format12(w.start_time)}</div>
+                <div class="q-wait">~${cumWait} min wait</div>
+              </div>
+            </div>`;
+            cumWait += Number(w.duration_minutes || 30);
+            return row;
+          }).join('');
+        }
+      } catch (e) {}
     }
 
     loadMenu();
@@ -366,3 +360,4 @@
   </script>
 </body>
 </html>
+
