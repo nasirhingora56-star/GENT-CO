@@ -298,35 +298,50 @@
     document.addEventListener('DOMContentLoaded', injectVoiceBanner);
   } else {
     injectVoiceBanner();
-  }
-    function addSlidingHeroBorders() {
+  }    
+   function addSlidingHeroBorders() {
     if (!document.getElementById('heroSlideStyle')) {
       var st = document.createElement('style');
       st.id = 'heroSlideStyle';
       st.textContent =
         '@property --gent-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }' +
         '@keyframes gentBorderTrace { 0% { --gent-angle: 0deg; } 100% { --gent-angle: 360deg; } }' +
-        '.gent-border-btn { position: relative !important; border: 2px solid transparent !important; border-radius: 10px !important; background-clip: padding-box, border-box !important; background-origin: padding-box, border-box !important; animation: gentBorderTrace 2.6s linear infinite !important; }' +
+        '.gent-border-btn { position: relative !important; border: 2px solid transparent !important; border-radius: 10px !important; background-clip: padding-box, border-box !important; background-origin: padding-box, border-box !important; animation: gentBorderTrace 2.4s linear infinite !important; }' +
         '.gent-border-gold { background-image: linear-gradient(#C5A059, #C5A059), conic-gradient(from var(--gent-angle), #C5A059 0%, #C5A059 68%, #090604 82%, #090604 92%, #C5A059 100%) !important; }' +
-        '.gent-border-dark { background-image: linear-gradient(#1A110B, #1A110B), conic-gradient(from var(--gent-angle), #3E2C1E 0%, #3E2C1E 65%, #050302 76%, #C5A059 88%, #3E2C1E 100%) !important; }';
+        '.gent-border-dark { background-image: linear-gradient(#1F130C, #1F130C), conic-gradient(from var(--gent-angle), #3E2C1E 0%, #3E2C1E 55%, #C5A059 75%, #FFF3D1 85%, #090604 94%, #3E2C1E 100%) !important; box-shadow: 0 4px 14px rgba(197,160,89,0.35) !important; }';
       document.head.appendChild(st);
     }
 
     function applyBorders() {
-      document.querySelectorAll('a, button').forEach(function (el) {
-        if (el.classList.contains('gent-border-btn')) return;
+      document.querySelectorAll('a, button, div').forEach(function (el) {
         var txt = String(el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
-        if (txt === 'reserve your chair') {
-          el.classList.add('gent-border-btn', 'gent-border-gold');
-        } else if (txt === 'explore menu' || txt.indexOf('my booking') !== -1) {
-          el.classList.add('gent-border-btn', 'gent-border-dark');
+        if (el.tagName === 'A' || el.tagName === 'BUTTON') {
+          if (txt === 'reserve your chair') {
+            el.classList.add('gent-border-btn', 'gent-border-gold');
+          } else if (txt === 'explore menu' || txt.indexOf('my booking') !== -1) {
+            el.classList.add('gent-border-btn', 'gent-border-dark');
+          }
+        }
+
+        // Voice booking aur normal booking ke selected cards/slots par sliding border
+        if (el.classList.contains('vSvcCard') || el.classList.contains('vSlotCard') || el.classList.contains('selected') || el.classList.contains('active')) {
+          var bg = String(el.style.background || el.style.backgroundColor || '').toLowerCase();
+          var isSelected = el.classList.contains('selected') || el.classList.contains('active') || bg.indexOf('1f130c') !== -1 || bg.indexOf('31, 19, 12') !== -1;
+          if (isSelected) {
+            el.classList.add('gent-border-btn', 'gent-border-dark');
+          } else {
+            el.classList.remove('gent-border-btn', 'gent-border-dark');
+          }
         }
       });
     }
 
     applyBorders();
-    setTimeout(applyBorders, 600);
-    setTimeout(applyBorders, 1500);
+    document.addEventListener('click', function () {
+      setTimeout(applyBorders, 30);
+      setTimeout(applyBorders, 180);
+    });
+    setInterval(applyBorders, 800);
   }
 
   if (document.readyState === 'loading') {
