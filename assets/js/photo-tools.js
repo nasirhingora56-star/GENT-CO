@@ -158,4 +158,4 @@
   setInterval(upgradeCardsWithPhotos, 450);
   setTimeout(showCustomerPhotosInAdmin, 1200);
 })();
-            
+    
