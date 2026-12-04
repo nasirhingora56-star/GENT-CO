@@ -155,9 +155,7 @@
     });
   }
 
-  setInterval(upgradeCardsWithPhotos, 450);
-  setTimeout(showCustomerPhotosInAdmin, 1200);
-    // Service Catalog mein har service ke saamne 1-Tap Edit button
+  // Service Catalog mein har service ke saamne 1-Tap Edit button
   setInterval(function () {
     if (window.location.pathname.indexOf('admin') === -1 || !window.supabaseClient) return;
     document.querySelectorAll('button').forEach(function (delBtn) {
@@ -181,10 +179,10 @@
         });
         if (!svc) return;
 
-        var durKey = 'duration';
-        if ('duration_mins' in svc) durKey = 'duration_mins';
-        else if ('minutes' in svc) durKey = 'minutes';
-        else if ('mins' in svc) durKey = 'mins';
+        var keys = Object.keys(svc);
+        var durKey = keys.find(function (k) {
+          return k !== 'id' && k !== 'price' && (k.indexOf('dur') !== -1 || k.indexOf('min') !== -1 || k.indexOf('time') !== -1);
+        }) || null;
 
         var oldPop = document.getElementById('svcEditPop');
         if (oldPop) oldPop.remove();
@@ -201,7 +199,7 @@
               '<div><label style="font-size:12px;color:#E8CFA0;display:block;margin-bottom:4px;">Price (₹)</label>' +
               '<input id="edSvcPrice" type="number" value="' + (svc.price || 0) + '" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;" /></div>' +
               '<div><label style="font-size:12px;color:#E8CFA0;display:block;margin-bottom:4px;">Duration (Mins)</label>' +
-              '<input id="edSvcDur" type="number" value="' + (svc[durKey] || 30) + '" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;" /></div>' +
+              '<input id="edSvcDur" type="number" value="' + (durKey ? (svc[durKey] || 30) : 30) + '" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;" /></div>' +
             '</div>' +
             '<label style="font-size:12px;color:#E8CFA0;display:block;margin-bottom:4px;">Description</label>' +
             '<input id="edSvcDesc" value="' + String(svc.description || '').replace(/"/g, '&quot;') + '" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;margin-bottom:14px;" />' +
@@ -221,8 +219,8 @@
           this.textContent = 'Saving...';
 
           var payload = { name: nm, price: pr };
-          payload[durKey] = du;
-          if ('description' in svc) payload.description = ds;
+          if (durKey) payload[durKey] = du;
+          if (keys.indexOf('description') !== -1) payload.description = ds;
 
           var upd = await window.supabaseClient.from('services').update(payload).eq('id', svc.id);
           if (upd.error) {
@@ -236,5 +234,8 @@
       };
     });
   }, 600);
+
+  setInterval(upgradeCardsWithPhotos, 450);
+  setTimeout(showCustomerPhotosInAdmin, 1200);
 })();
-    
+ 
