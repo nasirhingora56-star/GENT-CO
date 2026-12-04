@@ -190,5 +190,81 @@
   injectBar();
   setInterval(refreshTopStatus, 5000);
   setTimeout(refreshTopStatus, 600);
+    // Service Catalog mein har service ke saamne 1-Tap Edit (Naam, Rate, Mins) button lagana
+  function injectServiceEditButtons() {
+    if (window.location.pathname.indexOf('admin') === -1 || !window.supabaseClient) return;
+    document.querySelectorAll('button').forEach(function (delBtn) {
+      if ((delBtn.textContent || '').trim() !== 'Delete') return;
+      var row = delBtn.closest('tr') || delBtn.parentElement;
+      if (!row || row.querySelector('.gentSvcEditBtn')) return;
+
+      var editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'gentSvcEditBtn';
+      editBtn.textContent = '✏️ Edit';
+      editBtn.style.cssText = 'background:#C5A059;color:#1A110B;border:none;padding:6px 10px;border-radius:6px;font-size:12px;font-weight:800;cursor:pointer;margin-right:6px;';
+      delBtn.parentNode.insertBefore(editBtn, delBtn);
+
+      editBtn.onclick = async function () {
+        var r = await window.supabaseClient.from('services').select('*');
+        if (!r.data) return;
+        var rowTxt = (row.textContent || '').toLowerCase();
+        var svc = r.data.find(function (s) {
+          return rowTxt.indexOf(String(s.name || '').toLowerCase()) !== -1;
+        });
+        if (!svc) {
+          alert('Service nahi mili, page refresh karke try karein.');
+          return;
+        }
+
+        var oldPop = document.getElementById('svcEditPop');
+        if (oldPop) oldPop.remove();
+
+        var pop = document.createElement('div');
+        pop.id = 'svcEditPop';
+        pop.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,0.82);display:flex;align-items:center;justify-content:center;padding:16px;';
+        pop.innerHTML =
+          '<div style="background:#1F130C;border:2px solid #C5A059;border-radius:16px;padding:18px;width:100%;max-width:380px;color:#F7F3EB;font-family:sans-serif;">' +
+            '<div style="font-size:16px;font-weight:900;color:#C5A059;margin-bottom:12px;">✏️ Edit Service • સર્વિસ બદલો</div>' +
+            '<label style="font-size:12px;color:#E8CFA0;display:block;margin-bottom:4px;">Service Name</label>' +
+            '<input id="edSvcName" value="' + String(svc.name || '').replace(/"/g, '&quot;') + '" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;margin-bottom:10px;" />' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">' +
+              '<div><label style="font-size:12px;color:#E8CFA0;display:block;margin-bottom:4px;">Price (₹)</label>' +
+              '<input id="edSvcPrice" type="number" value="' + (svc.price || 0) + '" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;" /></div>' +
+              '<div><label style="font-size:12px;color:#E8CFA0;display:block;margin-bottom:4px;">Duration (Mins)</label>' +
+              '<input id="edSvcDur" type="number" value="' + (svc.duration_mins || 30) + '" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;" /></div>' +
+            '</div>' +
+            '<label style="font-size:12px;color:#E8CFA0;display:block;margin-bottom:4px;">Description</label>' +
+            '<input id="edSvcDesc" value="' + String(svc.description || '').replace(/"/g, '&quot;') + '" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;margin-bottom:14px;" />' +
+            '<div style="display:flex;gap:8px;">' +
+              '<button type="button" id="edSvcSave" style="flex:1;background:#10B981;color:#052E16;border:none;padding:11px;border-radius:8px;font-weight:900;cursor:pointer;">✅ SAVE</button>' +
+              '<button type="button" onclick="document.getElementById(\'svcEditPop\').remove()" style="background:#3E2C1E;color:#FFF;border:none;padding:11px 16px;border-radius:8px;font-weight:800;cursor:pointer;">Cancel</button>' +
+            '</div>' +
+          '</div>';
+        document.body.appendChild(pop);
+
+        document.getElementById('edSvcSave').onclick = async function () {
+          var nm = document.getElementById('edSvcName').value.trim();
+          var pr = Number(document.getElementById('edSvcPrice').value) || 0;
+          var du = Number(document.getElementById('edSvcDur').value) || 15;
+          var ds = document.getElementById('edSvcDesc').value.trim();
+          if (!nm) return;
+          this.textContent = 'Saving...';
+          var upd = await window.supabaseClient
+            .from('services')
+            .update({ name: nm, price: pr, duration_mins: du, description: ds })
+            .eq('id', svc.id);
+          if (upd.error) {
+            alert('Error: ' + upd.error.message);
+          } else {
+            pop.remove();
+            window.location.reload();
+          }
+        };
+      };
+    });
+  }
+
+  setInterval(injectServiceEditButtons, 600);
 })();
           
