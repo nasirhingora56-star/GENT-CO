@@ -191,6 +191,7 @@
   setInterval(refreshTopStatus, 5000);
   setTimeout(refreshTopStatus, 600);
     // Service Catalog mein har service ke saamne 1-Tap Edit (Naam, Rate, Mins) button lagana
+    // Service Catalog mein har service ke saamne 1-Tap Edit (Naam, Rate, Mins) button lagana
   function injectServiceEditButtons() {
     if (window.location.pathname.indexOf('admin') === -1 || !window.supabaseClient) return;
     document.querySelectorAll('button').forEach(function (delBtn) {
@@ -217,6 +218,13 @@
           return;
         }
 
+        // Sahi duration column name auto-detect karna
+        var durKey = 'duration';
+        if ('duration_mins' in svc) durKey = 'duration_mins';
+        else if ('duration' in svc) durKey = 'duration';
+        else if ('minutes' in svc) durKey = 'minutes';
+        else if ('mins' in svc) durKey = 'mins';
+
         var oldPop = document.getElementById('svcEditPop');
         if (oldPop) oldPop.remove();
 
@@ -232,7 +240,7 @@
               '<div><label style="font-size:12px;color:#E8CFA0;display:block;margin-bottom:4px;">Price (₹)</label>' +
               '<input id="edSvcPrice" type="number" value="' + (svc.price || 0) + '" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;" /></div>' +
               '<div><label style="font-size:12px;color:#E8CFA0;display:block;margin-bottom:4px;">Duration (Mins)</label>' +
-              '<input id="edSvcDur" type="number" value="' + (svc.duration_mins || 30) + '" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;" /></div>' +
+              '<input id="edSvcDur" type="number" value="' + (svc[durKey] || 30) + '" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;" /></div>' +
             '</div>' +
             '<label style="font-size:12px;color:#E8CFA0;display:block;margin-bottom:4px;">Description</label>' +
             '<input id="edSvcDesc" value="' + String(svc.description || '').replace(/"/g, '&quot;') + '" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;margin-bottom:14px;" />' +
@@ -250,12 +258,18 @@
           var ds = document.getElementById('edSvcDesc').value.trim();
           if (!nm) return;
           this.textContent = 'Saving...';
+
+          var payload = { name: nm, price: pr };
+          payload[durKey] = du;
+          if ('description' in svc) payload.description = ds;
+
           var upd = await window.supabaseClient
             .from('services')
-            .update({ name: nm, price: pr, duration_mins: du, description: ds })
+            .update(payload)
             .eq('id', svc.id);
           if (upd.error) {
             alert('Error: ' + upd.error.message);
+            this.textContent = '✅ SAVE';
           } else {
             pop.remove();
             window.location.reload();
@@ -266,5 +280,4 @@
   }
 
   setInterval(injectServiceEditButtons, 600);
-})();
-          
+  
