@@ -155,7 +155,7 @@
     });
   }
 
-  // Service Catalog mein har service ke saamne 1-Tap Edit button
+  // Service Catalog mein har service ke saamne 1-Tap Edit aur Working Delete button
   setInterval(function () {
     if (window.location.pathname.indexOf('admin') === -1 || !window.supabaseClient) return;
     document.querySelectorAll('button').forEach(function (delBtn) {
@@ -167,21 +167,53 @@
       editBtn.type = 'button';
       editBtn.className = 'gentSvcEditBtn';
       editBtn.textContent = '✏️ Edit';
-      editBtn.style.cssText = 'background:#C5A059;color:#1A110B;border:none;padding:6px 10px;border-radius:6px;font-size:12px;font-weight:800;cursor:pointer;margin-right:6px;';
+      editBtn.style.cssText = 'background:#C5A059;color:#1A110B;border:none;padding:6px 10px;border-radius:6px;font-size:12px;font-weight:800;cursor:pointer;margin-right:6px;margin-bottom:4px;';
       delBtn.parentNode.insertBefore(editBtn, delBtn);
 
-      editBtn.onclick = async function () {
+      async function findServiceForRow() {
         var r = await window.supabaseClient.from('services').select('*');
-        if (!r.data) return;
+        if (!r.data) return null;
         var rowTxt = (row.textContent || '').toLowerCase();
-        var svc = r.data.find(function (s) {
+        return r.data.find(function (s) {
           return rowTxt.indexOf(String(s.name || '').toLowerCase()) !== -1;
-        });
+        }) || null;
+      }
+
+      // 1-Tap Working Delete Hook
+      delBtn.onclick = async function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var svc = await findServiceForRow();
+        if (!svc) return;
+        if (!confirm('Kya aap "' + svc.name + '" ko delete karna chahte hain?')) return;
+
+        delBtn.textContent = '...';
+        var res = await window.supabaseClient.from('services').delete().eq('id', svc.id);
+        if (res.error) {
+          // Agar purani bookings judi hone se delete block ho, to hide/deactivate kar do
+          var keys = Object.keys(svc);
+          if (keys.indexOf('is_active') !== -1) {
+            await window.supabaseClient.from('services').update({ is_active: false }).eq('id', svc.id);
+            window.location.reload();
+          } else {
+            alert('Delete Error: ' + res.error.message);
+            delBtn.textContent = 'Delete';
+          }
+        } else {
+          window.location.reload();
+        }
+      };
+
+      // 1-Tap Working Edit Hook
+      editBtn.onclick = async function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var svc = await findServiceForRow();
         if (!svc) return;
 
         var keys = Object.keys(svc);
         var durKey = keys.find(function (k) {
-          return k !== 'id' && k !== 'price' && (k.indexOf('dur') !== -1 || k.indexOf('min') !== -1 || k.indexOf('time') !== -1);
+          return k !== 'id' && k !== 'price' && k !== 'created_at' && k !== 'updated_at' && typeof svc[k] === 'number';
         }) || null;
 
         var oldPop = document.getElementById('svcEditPop');
@@ -224,6 +256,11 @@
 
           var upd = await window.supabaseClient.from('services').update(payload).eq('id', svc.id);
           if (upd.error) {
+            var safePayload = { name: nm, price: pr };
+            if (keys.indexOf('description') !== -1) safePayload.description = ds;
+            upd = await window.supabaseClient.from('services').update(safePayload).eq('id', svc.id);
+          }
+          if (upd.error) {
             alert('Error: ' + upd.error.message);
             this.textContent = '✅ SAVE';
           } else {
@@ -238,4 +275,3 @@
   setInterval(upgradeCardsWithPhotos, 450);
   setTimeout(showCustomerPhotosInAdmin, 1200);
 })();
- 
