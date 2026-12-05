@@ -6,7 +6,7 @@
     if ((n.indexOf('hair') !== -1 || n.indexOf('હેરકટ') !== -1) && (n.indexOf('beard') !== -1 || n.indexOf('દાઢી') !== -1)) return ['combo', 'haircut'];
     if (n.indexOf('colour') !== -1 || n.indexOf('color') !== -1 || n.indexOf('કલર') !== -1) return ['colour', 'color'];
     if (n.indexOf('hair') !== -1 || n.indexOf('હેરકટ') !== -1) return ['haircut', 'hair'];
-    if (n.indexOf('beard') !== -1 || n.indexOf('bread') !== -1 || n.indexOf('trim') !== -1 || n.indexOf('દાઢી') !== -1) return ['beard', 'trim'];
+    if (n.indexOf('beard') !== -1 || n.indexOf('bread') !== -1 || n.indexOf('brea') !== -1 || n.indexOf('trim') !== -1 || n.indexOf('દાઢી') !== -1) return ['beard', 'trim'];
     if (n.indexOf('facial') !== -1 || n.indexOf('clean') !== -1 || n.indexOf('ફેશિયલ') !== -1) return ['facial', 'face'];
     return ['haircut'];
   }
@@ -163,98 +163,6 @@
       var row = delBtn.closest('tr') || delBtn.parentElement;
       if (!row || row.querySelector('.gentSvcEditBtn')) return;
 
-      var editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'gentSvcEditBtn';
-      editBtn.textContent = '✏️ Edit';
-      editBtn.style.cssText = 'background:#C5A059;color:#1A110B;border:none;padding:6px 10px;border-radius:6px;font-size:12px;font-weight:800;cursor:pointer;margin-right:6px;margin-bottom:4px;';
-      delBtn.parentNode.insertBefore(editBtn, delBtn);
-
-      async function findServiceForRow() {
-        var r = await window.supabaseClient.from('services').select('*');
-        if (!r.data) return null;
-        var rowTxt = (row.textContent || '').toLowerCase();
-        return r.data.find(function (s) {
-          return rowTxt.indexOf(String(s.name || '').toLowerCase()) !== -1;
-        }) || null;
-      }
-
-      // 1-Tap Working Delete Hook
-      delBtn.onclick = async function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        var svc = await findServiceForRow();
-        if (!svc) return;
-        if (!confirm('Kya aap "' + svc.name + '" ko delete karna chahte hain?')) return;
-
-        delBtn.textContent = '...';
-        var res = await window.supabaseClient.from('services').delete().eq('id', svc.id);
-        if (res.error) {
-          // Agar purani bookings judi hone se delete block ho, to hide/deactivate kar do
-          var keys = Object.keys(svc);
-          if (keys.indexOf('is_active') !== -1) {
-            await window.supabaseClient.from('services').update({ is_active: false }).eq('id', svc.id);
-            window.location.reload();
-          } else {
-            alert('Delete Error: ' + res.error.message);
-            delBtn.textContent = 'Delete';
-          }
-        } else {
-          window.location.reload();
-        }
-      };
-
-      // 1-Tap Working Edit Hook
-      editBtn.onclick = async function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        var svc = await findServiceForRow();
-        if (!svc) return;
-
-        var keys = Object.keys(svc);
-        var durKey = keys.find(function (k) {
-          return k !== 'id' && k !== 'price' && k !== 'created_at' && k !== 'updated_at' && typeof svc[k] === 'number';
-        }) || null;
-
-        var oldPop = document.getElementById('svcEditPop');
-        if (oldPop) oldPop.remove();
-
-        var pop = document.createElement('div');
-        pop.id = 'svcEditPop';
-        pop.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,0.82);display:flex;align-items:center;justify-content:center;padding:16px;';
-        pop.innerHTML =
-          '<div style="background:#1F130C;border:2px solid #C5A059;border-radius:16px;padding:18px;width:100%;max-width:380px;color:#F7F3EB;font-family:sans-serif;">' +
-            '<div style="font-size:16px;font-weight:900;color:#C5A059;margin-bottom:12px;">✏️ Edit Service • સર્વિસ બદલો</div>' +
-            '<label style="font-size:12px;color:#E8CFA0;display:block;margin-bottom:4px;">Service Name</label>' +
-            '<input id="edSvcName" value="' + String(svc.name || '').replace(/"/g, '&quot;') + '" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;margin-bottom:10px;" />' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">' +
-              '<div><label style="font-size:12px;color:#E8CFA0;display:block;margin-bottom:4px;">Price (₹)</label>' +
-              '<input id="edSvcPrice" type="number" value="' + (svc.price || 0) + '" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;" /></div>' +
-              '<div><label style="font-size:12px;color:#E8CFA0;display:block;margin-bottom:4px;">Duration (Mins)</label>' +
-              '<input id="edSvcDur" type="number" value="' + (durKey ? (svc[durKey] || 30) : 30) + '" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;" /></div>' +
-            '</div>' +
-            '<label style="font-size:12px;color:#E8CFA0;display:block;margin-bottom:4px;">Description</label>' +
-            '<input id="edSvcDesc" value="' + String(svc.description || '').replace(/"/g, '&quot;') + '" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;margin-bottom:14px;" />' +
-            '<div style="display:flex;gap:8px;">' +
-              '<button type="button" id="edSvcSave" style="flex:1;background:#10B981;color:#052E16;border:none;padding:11px;border-radius:8px;font-weight:900;cursor:pointer;">✅ SAVE</button>' +
-              '<button type="button" onclick="document.getElementById(\'svcEditPop\').remove()" style="background:#3E2C1E;color:#FFF;border:none;padding:11px 16px;border-radius:8px;font-weight:800;cursor:pointer;">Cancel</button>' +
-            '</div>' +
-          '</div>';
-        document.body.appendChild(pop);
-
-        document.getElementById('edSvcSave').onclick = async function () {
-          var nm = document.getElementById('edSvcName').value.trim();
-          var pr = Number(document.getElementById('edSvcPrice').value) || 0;
-          var du = Number(document.getElementById('edSvcDur').value) || 15;
-  // Service Catalog mein har service ke saamne 1-Tap Edit aur Working Delete button
-  setInterval(function () {
-    if (window.location.pathname.indexOf('admin') === -1 || !window.supabaseClient) return;
-    document.querySelectorAll('button').forEach(function (delBtn) {
-      if ((delBtn.textContent || '').trim() !== 'Delete') return;
-      var row = delBtn.closest('tr') || delBtn.parentElement;
-      if (!row || row.querySelector('.gentSvcEditBtn')) return;
-
-      // Purane Delete button ko hide karke apna 100% working Delete button lagana
       delBtn.style.display = 'none';
 
       var editBtn = document.createElement('button');
@@ -367,4 +275,3 @@
   setInterval(upgradeCardsWithPhotos, 450);
   setTimeout(showCustomerPhotosInAdmin, 1200);
 })();
-        
