@@ -120,10 +120,11 @@
 
       var apRes = await window.supabaseClient.from('appointments').select('*');
       (apRes.data || []).forEach(function (a) {
-        if (String(a.status || '').toLowerCase() === 'cancelled') return;
+        var st = String(a.status || '').toLowerCase();
+        if (st === 'cancelled' || st === 'completed') return;
         var ad = String(a.date || a.appointment_date || a.start_time || '').slice(0, 10);
         if (ad === iso) {
-          var m = toMins(a.start_time || a.time);
+          var m = toMins(a.start_time || a.time || a.slot_time);
           if (m >= 0) bookedMins[m] = true;
         }
       });
@@ -136,7 +137,7 @@
 
     var freeSlots = allSlots.filter(function (sl) {
       var m = toMins(sl);
-      if (isToday && m < nowMins - 10) return false;
+      if (isToday && m < nowMins - 5) return false;
       if (bookedMins[m]) return false;
       for (var i = 0; i < blockedRanges.length; i++) {
         if (m >= blockedRanges[i][0] && m < blockedRanges[i][1]) return false;
@@ -147,20 +148,37 @@
     return { closedReason: closedReason, freeSlots: freeSlots };
   }
 
-  async function insertAppointmentSmart(payloadBase, isoDate, slotStr) {
+  // Schema-safe insert (never fails on missing total_price column)
+  async function insertAppointmentSafe(info) {
     if (!window.supabaseClient) return { error: { message: 'Database not connected' } };
     var sample = await window.supabaseClient.from('appointments').select('*').limit(1);
     var cols = (sample.data && sample.data.length) ? Object.keys(sample.data[0]) : [];
-    var row = Object.assign({}, payloadBase);
+    var row = {};
 
-    if (cols.indexOf('date') !== -1) row.date = isoDate;
-    if (cols.indexOf('appointment_date') !== -1) row.appointment_date = isoDate;
-    if (cols.indexOf('time') !== -1) row.time = slotStr;
-    if (cols.indexOf('slot_time') !== -1) row.slot_time = slotStr;
+    if (!cols.length || cols.indexOf('customer_name') !== -1) row.customer_name = info.name;
+    if (!cols.length || cols.indexOf('customer_phone') !== -1) row.customer_phone = info.phone;
+    if (!cols.length || cols.indexOf('service_name') !== -1) row.service_name = info.serviceName;
+    if (cols.indexOf('service_id') !== -1 && info.serviceId) row.service_id = info.serviceId;
+    if (cols.indexOf('price') !== -1) row.price = info.price;
+    if (cols.indexOf('amount') !== -1) row.amount = info.price;
+    if (cols.indexOf('total_price') !== -1) row.total_price = info.price;
+    if (cols.indexOf('total_amount') !== -1) row.total_amount = info.price;
+    if (!cols.length || cols.indexOf('start_time') !== -1) row.start_time = info.isoStart;
+    if (cols.indexOf('date') !== -1) row.date = info.isoDate;
+    if (cols.indexOf('appointment_date') !== -1) row.appointment_date = info.isoDate;
+    if (cols.indexOf('time') !== -1) row.time = info.slotStr;
+    if (cols.indexOf('slot_time') !== -1) row.slot_time = info.slotStr;
+    if (!cols.length || cols.indexOf('status') !== -1) row.status = 'confirmed';
 
     var res = await window.supabaseClient.from('appointments').insert([row]);
     if (res.error) {
-      res = await window.supabaseClient.from('appointments').insert([payloadBase]);
+      res = await window.supabaseClient.from('appointments').insert([{
+        customer_name: info.name,
+        customer_phone: info.phone,
+        service_name: info.serviceName,
+        start_time: info.isoStart,
+        status: 'confirmed'
+      }]);
     }
     return res;
   }
@@ -235,15 +253,16 @@
       if (ap === 'PM' && hh < 12) hh += 12;
       if (ap === 'AM' && hh === 12) hh = 0;
 
-      var ins = await insertAppointmentSmart({
-        customer_name: nm,
-        customer_phone: ph || '0000000000',
-        service_id: s.id,
-        service_name: s.name,
-        total_price: Number(s.price) || 0,
-        start_time: isoDate + 'T' + String(hh).padStart(2, '0') + ':' + mm + ':00+05:30',
-        status: 'confirmed'
-      }, isoDate, sl);
+      var ins = await insertAppointmentSafe({
+        name: nm,
+        phone: ph || '0000000000',
+        serviceId: s.id,
+        serviceName: s.name,
+        price: Number(s.price) || 0,
+        isoDate: isoDate,
+        slotStr: sl,
+        isoStart: isoDate + 'T' + String(hh).padStart(2, '0') + ':' + mm + ':00+05:30'
+      });
 
       if (ins.error) {
         alert('Walk-In Save Error: ' + ins.error.message);
