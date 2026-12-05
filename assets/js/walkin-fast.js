@@ -81,15 +81,17 @@
     var blockedRanges = [];
     var bookedMins = {};
 
-    if (dayName === 'Saturday') closedReason = 'Saturday Weekly Holiday';
-
     if (window.supabaseClient) {
       var stTables = ['studio_settings', 'settings', 'business_settings'];
       for (var t = 0; t < stTables.length; t++) {
         var sr = await window.supabaseClient.from(stTables[t]).select('*');
-        if (sr.data && sr.data.length) {
-          var rowStr = JSON.stringify(sr.data[0]).toLowerCase();
-          if (rowStr.indexOf(dayName.toLowerCase()) !== -1) closedReason = dayName + ' Weekly Holiday';
+        if (!sr.error && sr.data && sr.data.length) {
+          var row = sr.data[0];
+          var raw = String(row.weekly_holiday || row.holiday_day || row.weekly_off || row.off_day || row.closed_day || JSON.stringify(row));
+          if (raw.toLowerCase().indexOf(dayName.toLowerCase()) !== -1) {
+            closedReason = dayName + ' Weekly Holiday';
+          }
+          break;
         }
       }
 
