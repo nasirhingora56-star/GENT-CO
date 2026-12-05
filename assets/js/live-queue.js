@@ -35,11 +35,6 @@
       if (!res.error && res.data && res.data.length) {
         var row = res.data[res.data.length - 1];
         var val = row.weekly_holiday || row.holiday_day || row.weekly_off || row.off_day || row.closed_day || '';
-        if (!val) {
-          Object.keys(row).forEach(function (k) {
-            if (k.indexOf('holiday') !== -1 || k.indexOf('off') !== -1 || k.indexOf('closed') !== -1) val += ' ' + row[k];
-          });
-        }
         var found = days.find(function (dy) { return String(val).toLowerCase().indexOf(dy.toLowerCase()) !== -1; });
         dynamicWeeklyOff = found || '';
         return;
@@ -61,7 +56,7 @@
     return '';
   }
 
-  function formatTime12(raw, fallbackIso) {
+  function formatTime12(raw) {
     var s = String(raw || '');
     var m12 = s.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
     if (m12) {
@@ -75,16 +70,6 @@
       if (h2 > 12) h2 -= 12;
       if (h2 === 0) h2 = 12;
       return String(h2).padStart(2, '0') + ':' + min2 + ' ' + ap2;
-    }
-    if (fallbackIso && fallbackIso.indexOf('T') !== -1) {
-      var dt = new Date(fallbackIso);
-      if (!isNaN(dt.getTime())) {
-        var fh = dt.getHours(), fmin = String(dt.getMinutes()).padStart(2, '0');
-        var fap = fh >= 12 ? 'PM' : 'AM';
-        if (fh > 12) fh -= 12;
-        if (fh === 0) fh = 12;
-        return String(fh).padStart(2, '0') + ':' + fmin + ' ' + fap;
-      }
     }
     return '';
   }
@@ -101,11 +86,13 @@
   function estimateDurationMins(svcName, dbDur) {
     if (Number(dbDur) > 0) return Number(dbDur);
     var n = String(svcName || '').toLowerCase();
-    if (n.indexOf('shave') !== -1 || n.indexOf('શેવ') !== -1) return 15;
-    if (n.indexOf('beard') !== -1 || n.indexOf('trim') !== -1 || n.indexOf('દાઢી') !== -1) return 20;
+    if (n.indexOf('wedding') !== -1 || n.indexOf('groom') !== -1) return 210;
+    if (n.indexOf('package') !== -1 || n.indexOf('combo') !== -1) return 90;
     if (n.indexOf('facial') !== -1 || n.indexOf('colour') !== -1) return 45;
-    if (n.indexOf('wedding') !== -1 || n.indexOf('package') !== -1) return 120;
-    return 30;
+    if (n.indexOf('haircut') !== -1) return 30;
+    if (n.indexOf('beard') !== -1 || n.indexOf('trim') !== -1) return 20;
+    if (n.indexOf('shave') !== -1) return 15;
+    return 15;
   }
 
   async function buildLiveQueueDirectFromDB() {
@@ -137,9 +124,9 @@
       if (doneIds[r.id]) return;
       var st = String(r.status || '').toLowerCase();
       if (st === 'completed' || st === 'cancelled') return;
-      var ad = String(r.date || r.appointment_date || r.booking_date || r.created_at || '').slice(0, 10);
+      var ad = String(r.date || r.appointment_date || r.booking_date || '').slice(0, 10);
       if (ad !== iso) return;
-      var tm = formatTime12(r.time || r.slot_time || r.start_time, !r.time && !r.slot_time && !r.start_time ? r.created_at : '');
+      var tm = formatTime12(r.time || r.slot_time || r.start_time);
       var pr = r.price || r.service_price || r.amount || r.total_price || '';
       var svcName = r.service_name || 'Service';
       items.push({
@@ -196,12 +183,12 @@
         '<span style="font-size:12px;font-weight:800;color:#E8CFA0;">Line mein: ' + items.length + '</span>' +
       '</div>';
 
-    var cumulativeWait = 0;
+    var waitSoFar = 0;
 
     items.forEach(function (it, idx) {
       var tok = 'G-' + String(idx + 1).padStart(2, '0');
       var timeLabel = it.tm ? ('🕒 ' + it.tm) : '🕒 Slot Pending';
-      var waitText = idx === 0 ? '⏳ 0m wait (Chair par)' : ('⏳ ~' + cumulativeWait + 'm wait');
+      var waitText = idx === 0 ? '⏳ Chair par (0m)' : ('⏳ ~' + Math.max(0, waitSoFar) + 'm wait');
       var wa = encodeURIComponent('Namaste ' + it.nm + ', GENT & CO mein aapka number (' + it.svc + (it.tm ? ' • ' + it.tm : '') + ') abhi aane wala hai!');
 
       if (idx === 0) {
@@ -232,7 +219,7 @@
           '</div>';
       }
 
-      cumulativeWait += it.dur;
+      waitSoFar += it.dur;
     });
 
     box.innerHTML = html;
