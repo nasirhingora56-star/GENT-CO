@@ -7,6 +7,7 @@
     st.id = 'gentQueueCSS';
     st.textContent =
       '@keyframes gentProg { 0% { width: 32%; } 50% { width: 88%; } 100% { width: 32%; } }' +
+      '.gent-hide-old-tbl { display: none !important; visibility: hidden !important; height: 0 !important; overflow: hidden !important; }' +
       '.gent-q-card { transition: transform 0.42s ease, opacity 0.38s ease, max-height 0.42s ease; max-height: 240px; overflow: hidden; }' +
       '.gent-q-slide-out { transform: translateX(115%) !important; opacity: 0 !important; max-height: 0 !important; margin: 0 !important; padding: 0 !important; border-width: 0 !important; }' +
       '.gent-in-chair { background: linear-gradient(135deg,#064E3B,#0F2922) !important; border: 2px solid #10B981 !important; box-shadow: 0 0 16px rgba(16,185,129,0.35) !important; color: #ECFDF5 !important; }' +
@@ -17,9 +18,11 @@
   function parseDateAndTime(txt) {
     var s = String(txt || '').replace(/\s+/g, ' ').trim();
     var dm = s.match(/(\d{4}-\d{2}-\d{2}|\d{2}[\/\-]\d{2}[\/\-]\d{4})/);
-    var tm = s.match(/(\d{1,2}:\d{2}\s*(?:AM|PM)?)/i);
+    var dt = dm ? dm[1] : '';
+    var rest = dt ? s.replace(dt, '').trim() : s;
+    var tm = rest.match(/(\d{1,2}:\d{2}\s*(?:AM|PM)?)/i);
     return {
-      dt: dm ? dm[1] : '',
+      dt: dt,
       tm: tm ? tm[1].toUpperCase() : ''
     };
   }
@@ -48,7 +51,10 @@
     if (!tbl) return;
 
     injectQueueCSS();
-    tbl.style.setProperty('display', 'none', 'important');
+    tbl.classList.add('gent-hide-old-tbl');
+    if (tbl.parentElement && tbl.parentElement !== cardBox) {
+      tbl.parentElement.classList.add('gent-hide-old-tbl');
+    }
 
     var trs = Array.from(tbl.querySelectorAll('tbody tr'));
     if (!trs.length) trs = Array.from(tbl.querySelectorAll('tr')).slice(1);
@@ -150,5 +156,6 @@
     });
   }
 
-  setInterval(buildQueueFromScheduleTable, 1200);
+  injectQueueCSS();
+  setInterval(buildQueueFromScheduleTable, 400);
 })();
