@@ -122,7 +122,7 @@
       (apRes.data || []).forEach(function (a) {
         var st = String(a.status || '').toLowerCase();
         if (st === 'cancelled' || st === 'completed') return;
-        var ad = String(a.date || a.appointment_date || a.start_time || '').slice(0, 10);
+        var ad = String(a.date || a.appointment_date || a.booking_date || a.start_time || '').slice(0, 10);
         if (ad === iso) {
           var m = toMins(a.start_time || a.time || a.slot_time);
           if (m >= 0) bookedMins[m] = true;
@@ -148,7 +148,7 @@
     return { closedReason: closedReason, freeSlots: freeSlots };
   }
 
-  // Schema-safe insert (never fails on missing total_price column)
+  // Pure TIME format ("18:30:00") for PostgreSQL time column
   async function insertAppointmentSafe(info) {
     if (!window.supabaseClient) return { error: { message: 'Database not connected' } };
     var sample = await window.supabaseClient.from('appointments').select('*').limit(1);
@@ -161,11 +161,12 @@
     if (cols.indexOf('service_id') !== -1 && info.serviceId) row.service_id = info.serviceId;
     if (cols.indexOf('price') !== -1) row.price = info.price;
     if (cols.indexOf('amount') !== -1) row.amount = info.price;
-    if (cols.indexOf('total_price') !== -1) row.total_price = info.price;
     if (cols.indexOf('total_amount') !== -1) row.total_amount = info.price;
-    if (!cols.length || cols.indexOf('start_time') !== -1) row.start_time = info.isoStart;
+    if (!cols.length || cols.indexOf('start_time') !== -1) row.start_time = info.pureTime24;
+    if (cols.indexOf('end_time') !== -1) row.end_time = info.endTime24;
     if (cols.indexOf('date') !== -1) row.date = info.isoDate;
     if (cols.indexOf('appointment_date') !== -1) row.appointment_date = info.isoDate;
+    if (cols.indexOf('booking_date') !== -1) row.booking_date = info.isoDate;
     if (cols.indexOf('time') !== -1) row.time = info.slotStr;
     if (cols.indexOf('slot_time') !== -1) row.slot_time = info.slotStr;
     if (!cols.length || cols.indexOf('status') !== -1) row.status = 'confirmed';
@@ -176,7 +177,8 @@
         customer_name: info.name,
         customer_phone: info.phone,
         service_name: info.serviceName,
-        start_time: info.isoStart,
+        date: info.isoDate,
+        start_time: info.pureTime24,
         status: 'confirmed'
       }]);
     }
@@ -252,6 +254,9 @@
       var hh = parseInt(m[1], 10), mm = m[2], ap = m[3].toUpperCase();
       if (ap === 'PM' && hh < 12) hh += 12;
       if (ap === 'AM' && hh === 12) hh = 0;
+      var pureTime24 = String(hh).padStart(2, '0') + ':' + mm + ':00';
+      var endMins = hh * 60 + parseInt(mm, 10) + (Number(s.duration) || 30);
+      var endTime24 = String(Math.floor(endMins / 60) % 24).padStart(2, '0') + ':' + String(endMins % 60).padStart(2, '0') + ':00';
 
       var ins = await insertAppointmentSafe({
         name: nm,
@@ -261,7 +266,8 @@
         price: Number(s.price) || 0,
         isoDate: isoDate,
         slotStr: sl,
-        isoStart: isoDate + 'T' + String(hh).padStart(2, '0') + ':' + mm + ':00+05:30'
+        pureTime24: pureTime24,
+        endTime24: endTime24
       });
 
       if (ins.error) {
