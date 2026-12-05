@@ -40,11 +40,6 @@
       if (!sr.error && sr.data && sr.data.length) {
         var row = sr.data[sr.data.length - 1];
         var val = row.weekly_holiday || row.holiday_day || row.weekly_off || row.off_day || row.closed_day || '';
-        if (!val) {
-          Object.keys(row).forEach(function (k) {
-            if (k.indexOf('holiday') !== -1 || k.indexOf('off') !== -1 || k.indexOf('closed') !== -1) val += ' ' + row[k];
-          });
-        }
         var found = days.find(function (dy) { return String(val).toLowerCase().indexOf(dy.toLowerCase()) !== -1; });
         return found || '';
       }
@@ -122,7 +117,7 @@
       (apRes.data || []).forEach(function (a) {
         var st = String(a.status || '').toLowerCase();
         if (st === 'cancelled' || st === 'completed') return;
-        var ad = String(a.date || a.appointment_date || a.booking_date || a.start_time || '').slice(0, 10);
+        var ad = String(a.date || a.appointment_date || a.booking_date || '').slice(0, 10);
         if (ad === iso) {
           var m = toMins(a.start_time || a.time || a.slot_time);
           if (m >= 0) bookedMins[m] = true;
@@ -137,7 +132,7 @@
 
     var freeSlots = allSlots.filter(function (sl) {
       var m = toMins(sl);
-      if (isToday && m < nowMins - 5) return false;
+      if (isToday && m < nowMins) return false;
       if (bookedMins[m]) return false;
       for (var i = 0; i < blockedRanges.length; i++) {
         if (m >= blockedRanges[i][0] && m < blockedRanges[i][1]) return false;
@@ -148,7 +143,6 @@
     return { closedReason: closedReason, freeSlots: freeSlots };
   }
 
-  // Pure TIME format ("18:30:00") for PostgreSQL time column
   async function insertAppointmentSafe(info) {
     if (!window.supabaseClient) return { error: { message: 'Database not connected' } };
     var sample = await window.supabaseClient.from('appointments').select('*').limit(1);
@@ -161,28 +155,15 @@
     if (cols.indexOf('service_id') !== -1 && info.serviceId) row.service_id = info.serviceId;
     if (cols.indexOf('price') !== -1) row.price = info.price;
     if (cols.indexOf('amount') !== -1) row.amount = info.price;
-    if (cols.indexOf('total_amount') !== -1) row.total_amount = info.price;
     if (!cols.length || cols.indexOf('start_time') !== -1) row.start_time = info.pureTime24;
     if (cols.indexOf('end_time') !== -1) row.end_time = info.endTime24;
     if (cols.indexOf('date') !== -1) row.date = info.isoDate;
     if (cols.indexOf('appointment_date') !== -1) row.appointment_date = info.isoDate;
-    if (cols.indexOf('booking_date') !== -1) row.booking_date = info.isoDate;
     if (cols.indexOf('time') !== -1) row.time = info.slotStr;
     if (cols.indexOf('slot_time') !== -1) row.slot_time = info.slotStr;
     if (!cols.length || cols.indexOf('status') !== -1) row.status = 'confirmed';
 
-    var res = await window.supabaseClient.from('appointments').insert([row]);
-    if (res.error) {
-      res = await window.supabaseClient.from('appointments').insert([{
-        customer_name: info.name,
-        customer_phone: info.phone,
-        service_name: info.serviceName,
-        date: info.isoDate,
-        start_time: info.pureTime24,
-        status: 'confirmed'
-      }]);
-    }
-    return res;
+    return await window.supabaseClient.from('appointments').insert([row]);
   }
 
   async function openWalkinModal() {
