@@ -7,11 +7,30 @@
     st.id = 'gentQueueCSS';
     st.textContent =
       '@keyframes gentProg { 0% { width: 32%; } 50% { width: 88%; } 100% { width: 32%; } }' +
-      '.gent-q-card { transition: transform 0.42s ease, opacity 0.38s ease, max-height 0.42s ease; max-height: 220px; overflow: hidden; }' +
+      '.gent-q-card { transition: transform 0.42s ease, opacity 0.38s ease, max-height 0.42s ease; max-height: 240px; overflow: hidden; }' +
       '.gent-q-slide-out { transform: translateX(115%) !important; opacity: 0 !important; max-height: 0 !important; margin: 0 !important; padding: 0 !important; border-width: 0 !important; }' +
       '.gent-in-chair { background: linear-gradient(135deg,#064E3B,#0F2922) !important; border: 2px solid #10B981 !important; box-shadow: 0 0 16px rgba(16,185,129,0.35) !important; color: #ECFDF5 !important; }' +
       '.gent-wait-card { background: #1F130C !important; border: 1px solid #4A3525 !important; color: #F7F3EB !important; }';
     document.head.appendChild(st);
+  }
+
+  function parseDateAndTime(txt) {
+    var s = String(txt || '').replace(/\s+/g, ' ').trim();
+    var dm = s.match(/(\d{4}-\d{2}-\d{2}|\d{2}[\/\-]\d{2}[\/\-]\d{4})/);
+    var tm = s.match(/(\d{1,2}:\d{2}\s*(?:AM|PM)?)/i);
+    return {
+      dt: dm ? dm[1] : '',
+      tm: tm ? tm[1].toUpperCase() : ''
+    };
+  }
+
+  function parseNameAndPhone(txt) {
+    var s = String(txt || '').replace(/\s+/g, ' ').trim();
+    var pm = s.match(/(\d{10})/);
+    var ph = pm ? pm[1] : '';
+    var nm = ph ? s.replace(ph, '').replace(/[\-\|\(\)]/g, '').trim() : s;
+    if (!nm) nm = 'Guest';
+    return { nm: nm, ph: ph };
   }
 
   function buildQueueFromScheduleTable() {
@@ -28,28 +47,25 @@
     var tbl = cardBox.querySelector('table');
     if (!tbl) return;
 
+    injectQueueCSS();
+    tbl.style.setProperty('display', 'none', 'important');
+
     var trs = Array.from(tbl.querySelectorAll('tbody tr'));
     if (!trs.length) trs = Array.from(tbl.querySelectorAll('tr')).slice(1);
-    if (!trs.length) return;
 
     var items = [];
     trs.forEach(function (tr) {
       var tds = tr.querySelectorAll('td');
       if (tds.length < 4) return;
-      var dtRaw = (tds[0].innerText || '').trim().split('\n');
-      var clRaw = (tds[1].innerText || '').trim().split('\n');
-      var svc = (tds[2].innerText || '').trim();
-      var amt = (tds[3].innerText || '').trim();
-      var dt = (dtRaw[0] || '').trim();
-      var tm = (dtRaw[1] || '').trim();
-      var nm = (clRaw[0] || 'Guest').trim();
-      var ph = (clRaw[1] || '').replace(/\D/g, '');
-      var key = dt + '|' + tm + '|' + nm + '|' + svc;
-      if (!doneKeys[key]) items.push({ key: key, dt: dt, tm: tm, nm: nm, ph: ph, svc: svc, amt: amt });
+      var dInfo = parseDateAndTime(tds[0].textContent);
+      var cInfo = parseNameAndPhone(tds[1].textContent);
+      var svc = (tds[2].textContent || '').replace(/\s+/g, ' ').trim();
+      var amt = (tds[3].textContent || '').replace(/\s+/g, ' ').trim();
+      var key = dInfo.dt + '|' + dInfo.tm + '|' + cInfo.nm + '|' + svc;
+      if (!doneKeys[key]) {
+        items.push({ key: key, dt: dInfo.dt, tm: dInfo.tm, nm: cInfo.nm, ph: cInfo.ph, svc: svc, amt: amt });
+      }
     });
-
-    injectQueueCSS();
-    tbl.style.display = 'none';
 
     var box = document.getElementById('gentLiveQueueBox');
     if (!box) {
@@ -74,28 +90,30 @@
 
     items.forEach(function (it, idx) {
       var tok = 'G-' + String(idx + 1).padStart(2, '0');
-      var wa = encodeURIComponent('Namaste ' + it.nm + ', GENT & CO mein aapka number (' + it.svc + ' - ' + it.tm + ') abhi aane wala hai!');
+      var timeTag = it.tm ? ('🕒 ' + it.tm) : '';
+      var timeParen = it.tm ? (' <span style="font-size:12px;color:#D6C7B2;">(' + it.tm + ')</span>') : '';
+      var wa = encodeURIComponent('Namaste ' + it.nm + ', GENT & CO mein aapka number (' + it.svc + (it.tm ? ' - ' + it.tm : '') + ') abhi aane wala hai!');
 
       if (idx === 0) {
         html +=
           '<div class="gent-q-card gent-in-chair" style="border-radius:16px;padding:14px;margin-bottom:10px;">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
-              '<div><span style="background:#10B981;color:#022C22;font-weight:900;font-size:12px;padding:3px 9px;border-radius:7px;margin-right:8px;">' + tok + '</span><strong style="font-size:16px;">' + it.nm + '</strong></div>' +
+              '<div><span style="background:#10B981;color:#022C22;font-weight:900;font-size:12px;padding:3px 9px;border-radius:7px;margin-right:8px;">' + tok + '</span><strong style="font-size:16px;">' + it.nm + '</strong>' + (it.ph ? '<span style="font-size:12px;color:#A7F3D0;margin-left:8px;">📞 ' + it.ph + '</span>' : '') + '</div>' +
               '<span style="background:rgba(16,185,129,0.2);border:1px solid #34D399;color:#6EE7B7;font-size:11px;font-weight:900;padding:3px 9px;border-radius:99px;">IN CHAIR</span>' +
             '</div>' +
-            '<div style="font-size:13px;color:#A7F3D0;margin-bottom:8px;">✂️ ' + it.svc + ' • ' + it.amt + ' • 🕒 ' + it.tm + '</div>' +
+            '<div style="font-size:13px;color:#A7F3D0;margin-bottom:8px;">✂️ ' + it.svc + ' • ' + it.amt + (timeTag ? ' • ' + timeTag : '') + '</div>' +
             '<div style="height:6px;background:rgba(255,255,255,0.12);border-radius:99px;overflow:hidden;margin-bottom:10px;"><div style="height:100%;background:linear-gradient(90deg,#10B981,#6EE7B7);animation:gentProg 2.4s infinite;"></div></div>' +
             '<div style="display:flex;gap:8px;">' +
               '<button type="button" class="gentDoneSlideBtn" data-idx="' + idx + '" style="flex:1;background:#10B981;color:#022C22;border:none;padding:10px;border-radius:10px;font-weight:900;font-size:13px;cursor:pointer;">✅ Service Done (Next 👉)</button>' +
-              (it.ph ? '<a href="https://wa.me/91' + it.ph + '?text=' + wa + '" target="_blank" style="background:#14532D;color:#DCFCE7;border:1px solid #22C55E;padding:10px 12px;border-radius:10px;font-weight:800;font-size:12px;text-decoration:none;">💬 WhatsApp</a>' : '') +
+              (it.ph ? '<a href="https://wa.me/91' + it.ph + '?text=' + wa + '" target="_blank" style="background:#14532D;color:#DCFCE7;border:1px solid #22C55E;padding:10px 12px;border-radius:10px;font-weight:800;font-size:12px;text-decoration:none;display:inline-flex;align-items:center;">💬 WhatsApp</a>' : '') +
             '</div>' +
           '</div>';
       } else {
         html +=
-          '<div class="gent-q-card gent-wait-card" style="border-radius:14px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">' +
+          '<div class="gent-q-card gent-wait-card" style="border-radius:14px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
             '<div>' +
-              '<div><span style="background:#2B1B12;border:1px solid #C5A059;color:#C5A059;font-weight:900;font-size:11px;padding:2px 7px;border-radius:6px;margin-right:6px;">' + tok + '</span><strong>' + it.nm + '</strong> <span style="font-size:12px;color:#D6C7B2;">(' + it.tm + ')</span></div>' +
-              '<div style="font-size:12px;color:#E8CFA0;margin-top:2px;">✂️ ' + it.svc + ' • ' + it.amt + '</div>' +
+              '<div><span style="background:#2B1B12;border:1px solid #C5A059;color:#C5A059;font-weight:900;font-size:11px;padding:2px 7px;border-radius:6px;margin-right:6px;">' + tok + '</span><strong>' + it.nm + '</strong>' + timeParen + '</div>' +
+              '<div style="font-size:12px;color:#E8CFA0;margin-top:3px;">✂️ ' + it.svc + ' • ' + it.amt + (it.ph ? ' • 📞 ' + it.ph : '') + '</div>' +
             '</div>' +
             '<div style="display:flex;align-items:center;gap:6px;">' +
               '<span style="font-size:11px;color:#A89582;background:#2B1B12;padding:4px 8px;border-radius:8px;">Waiting</span>' +
@@ -132,5 +150,5 @@
     });
   }
 
-  setInterval(buildQueueFromScheduleTable, 800);
+  setInterval(buildQueueFromScheduleTable, 1200);
 })();
