@@ -144,7 +144,7 @@
     (r.data || []).forEach(function (a) {
       var st = String(a.status || '').toLowerCase();
       if (st === 'cancelled' || st === 'completed') return;
-      var ad = String(a.date || a.appointment_date || a.start_time || '').slice(0, 10);
+      var ad = String(a.date || a.appointment_date || a.booking_date || a.start_time || '').slice(0, 10);
       if (ad === iso) {
         var m = parseSlotToMins(a.start_time || a.time || a.slot_time);
         if (m >= 0) booked[m] = true;
@@ -277,6 +277,7 @@
     reader.readAsDataURL(file);
   }
 
+  // Pure TIME format ("17:00:00") for PostgreSQL time column
   async function insertVoiceBookingSafe(info) {
     var sample = await window.supabaseClient.from('appointments').select('*').limit(1);
     var cols = (sample.data && sample.data.length) ? Object.keys(sample.data[0]) : [];
@@ -288,10 +289,11 @@
     if (cols.indexOf('service_id') !== -1 && info.serviceId) row.service_id = info.serviceId;
     if (cols.indexOf('price') !== -1) row.price = info.price;
     if (cols.indexOf('amount') !== -1) row.amount = info.price;
-    if (cols.indexOf('total_price') !== -1) row.total_price = info.price;
-    if (!cols.length || cols.indexOf('start_time') !== -1) row.start_time = info.isoStart;
+    if (!cols.length || cols.indexOf('start_time') !== -1) row.start_time = info.pureTime24;
+    if (cols.indexOf('end_time') !== -1) row.end_time = info.endTime24;
     if (cols.indexOf('date') !== -1) row.date = info.isoDate;
     if (cols.indexOf('appointment_date') !== -1) row.appointment_date = info.isoDate;
+    if (cols.indexOf('booking_date') !== -1) row.booking_date = info.isoDate;
     if (cols.indexOf('time') !== -1) row.time = info.slotStr;
     if (cols.indexOf('slot_time') !== -1) row.slot_time = info.slotStr;
     if (!cols.length || cols.indexOf('status') !== -1) row.status = 'confirmed';
@@ -303,7 +305,8 @@
         customer_name: info.name,
         customer_phone: info.phone,
         service_name: info.serviceName,
-        start_time: info.isoStart,
+        date: info.isoDate,
+        start_time: info.pureTime24,
         status: 'confirmed'
       }]);
     }
@@ -430,7 +433,10 @@
 
       this.textContent = '⏳ બુક થઈ રહ્યું છે...';
       var mins = parseSlotToMins(activeVoiceSlot);
-      var isoStart = today + 'T' + String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0') + ':00+05:30';
+      var pureTime24 = String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0') + ':00';
+      var endMins = mins + (Number(activeVoiceSvc.duration) || 30);
+      var endTime24 = String(Math.floor(endMins / 60) % 24).padStart(2, '0') + ':' + String(endMins % 60).padStart(2, '0') + ':00';
+
       var ins = await insertVoiceBookingSafe({
         name: nm,
         phone: ph,
@@ -439,7 +445,8 @@
         price: Number(activeVoiceSvc.price) || 0,
         isoDate: today,
         slotStr: activeVoiceSlot,
-        isoStart: isoStart,
+        pureTime24: pureTime24,
+        endTime24: endTime24,
         photo: voicePhotoB64
       });
 
