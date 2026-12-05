@@ -1,6 +1,8 @@
 (function () {
   var doneKeys = {};
   var forceShowClosedList = false;
+  var dynamicWeeklyOff = '';
+  var lastSettingsFetch = 0;
 
   function injectQueueCSS() {
     if (document.getElementById('gentQueueCSS')) return;
@@ -21,9 +23,31 @@
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
 
+  async function syncWeeklyHolidayFromDB() {
+    if (!window.supabaseClient) return;
+    var now = Date.now();
+    if (now - lastSettingsFetch < 4000) return;
+    lastSettingsFetch = now;
+    var days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    var tables = ['studio_settings', 'settings', 'business_settings'];
+    for (var i = 0; i < tables.length; i++) {
+      var res = await window.supabaseClient.from(tables[i]).select('*');
+      if (!res.error && res.data && res.data.length) {
+        var row = res.data[0];
+        var raw = String(row.weekly_holiday || row.holiday_day || row.weekly_off || row.off_day || row.closed_day || JSON.stringify(row));
+        var found = days.find(function (dy) { return raw.toLowerCase().indexOf(dy.toLowerCase()) !== -1; });
+        dynamicWeeklyOff = found || '';
+        return;
+      }
+    }
+  }
+
   function getTodayClosedReason() {
-    var d = new Date();
-    if (d.getDay() === 6) return 'Saturday Weekly Holiday';
+    var days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    var todayName = days[new Date().getDay()];
+    if (dynamicWeeklyOff && todayName.toLowerCase() === dynamicWeeklyOff.toLowerCase()) {
+      return dynamicWeeklyOff + ' Weekly Holiday';
+    }
     try {
       var offs = JSON.parse(localStorage.getItem('gent_manual_off_dates') || '{}');
       var iso = getTodayISO();
@@ -62,8 +86,9 @@
     return { nm: nm, ph: ph };
   }
 
-  function buildQueueFromScheduleTable() {
+  async function buildQueueFromScheduleTable() {
     if (window.location.pathname.indexOf('admin') === -1) return;
+    await syncWeeklyHolidayFromDB();
 
     var schedHeading = null;
     document.querySelectorAll('h1,h2,h3,div').forEach(function (el) {
@@ -114,7 +139,6 @@
     if (box.getAttribute('data-sig') === sig) return;
     box.setAttribute('data-sig', sig);
 
-    // Agar aaj studio band hai aur owner ne override nahi dabaya
     if (closedReason && !forceShowClosedList) {
       box.innerHTML =
         '<div style="background:linear-gradient(135deg,#450A0A,#1F130C);border:2px solid #EF4444;border-radius:16px;padding:18px;text-align:center;color:#FEE2E2;">' +
@@ -222,5 +246,5 @@
   }
 
   injectQueueCSS();
-  setInterval(buildQueueFromScheduleTable, 400);
+  setInterval(buildQueueFromScheduleTable, 450);
 })();
