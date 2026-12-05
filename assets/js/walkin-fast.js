@@ -30,17 +30,26 @@
     if (ap === 'AM' && h === 12) h = 0;
     return h * 60 + min;
   }
+  function minsTo12h(totalMins) {
+    var m = ((totalMins % 1440) + 1440) % 1440;
+    var h24 = Math.floor(m / 60);
+    var min = m % 60;
+    var ap = h24 >= 12 ? 'PM' : 'AM';
+    var h12 = h24 % 12;
+    if (h12 === 0) h12 = 12;
+    return String(h12).padStart(2, '0') + ':' + String(min).padStart(2, '0') + ' ' + ap;
+  }
 
   function getSvcDurMins(svc) {
-    if (!svc) return 15;
+    if (!svc) return 10;
     if (Number(svc.duration) > 0) return Number(svc.duration);
     var n = String(svc.name || '').toLowerCase();
+    if (n.indexOf('shave') !== -1 || n.indexOf('શેવ') !== -1) return 10;
+    if (n.indexOf('beard') !== -1 || n.indexOf('trim') !== -1 || n.indexOf('દાઢી') !== -1) return 25;
     if (n.indexOf('wedding') !== -1 || n.indexOf('groom') !== -1) return 210;
     if (n.indexOf('package') !== -1 || n.indexOf('combo') !== -1) return 90;
-    if (n.indexOf('facial') !== -1 || n.indexOf('colour') !== -1) return 45;
-    if (n.indexOf('haircut') !== -1) return 30;
-    if (n.indexOf('beard') !== -1 || n.indexOf('trim') !== -1) return 20;
-    if (n.indexOf('shave') !== -1) return 15;
+    if (n.indexOf('facial') !== -1 || n.indexOf('colour') !== -1) return 60;
+    if (n.indexOf('haircut') !== -1) return 60;
     return 15;
   }
 
@@ -146,17 +155,31 @@
     var isToday = iso === getISO(0);
     var now = new Date();
     var nowMins = now.getHours() * 60 + now.getMinutes();
-    var reqDur = Math.max(15, Number(selDurMins) || 15);
-    var allSlots = ['07:30 AM','08:00 AM','08:30 AM','09:00 AM','09:30 AM','10:00 AM','10:30 AM','11:00 AM','11:30 AM','12:00 PM','12:30 PM','01:00 PM','01:30 PM','02:00 PM','02:30 PM','03:00 PM','03:30 PM','04:00 PM','04:30 PM','05:00 PM','05:30 PM','06:00 PM','06:30 PM','07:00 PM','07:30 PM'];
+    var reqDur = Math.max(5, Number(selDurMins) || 10);
 
-    var freeSlots = allSlots.filter(function (sl) {
-      var m = toMins(sl);
-      if (isToday && m < nowMins) return false;
+    var candidates = [];
+    for (var tm = 7 * 60; tm <= 20 * 60; tm += 15) {
+      candidates.push(tm);
+    }
+    if (isToday) candidates.push(nowMins);
+    busyIntervals.forEach(function (rng) {
+      candidates.push(rng[1]);
+    });
+
+    candidates.sort(function (a, b) { return a - b; });
+    var seen = {};
+    var freeSlots = [];
+
+    candidates.forEach(function (m) {
+      if (m < 7 * 60 || m > 20 * 60) return;
+      if (isToday && m < nowMins) return;
+      if (seen[m]) return;
       var slotEnd = m + reqDur;
       for (var i = 0; i < busyIntervals.length; i++) {
-        if (intervalsOverlap(m, slotEnd, busyIntervals[i][0], busyIntervals[i][1])) return false;
+        if (intervalsOverlap(m, slotEnd, busyIntervals[i][0], busyIntervals[i][1])) return;
       }
-      return true;
+      seen[m] = true;
+      freeSlots.push(minsTo12h(m));
     });
 
     return { closedReason: closedReason, freeSlots: freeSlots };
@@ -318,6 +341,7 @@
           '</div>';
         }).join('');
 
+    
     modal.innerHTML =
       '<div style="background:#1F130C;border:2px solid #C5A059;border-radius:16px;padding:16px;width:100%;max-width:420px;max-height:88vh;overflow-y:auto;color:#F7F3EB;font-family:sans-serif;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
