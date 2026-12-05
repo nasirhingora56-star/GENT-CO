@@ -509,5 +509,3 @@
   }
 
   setInterval(enforceAllBlockedSlots, 450);
-  
-  })();
