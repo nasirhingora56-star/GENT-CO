@@ -1,5 +1,6 @@
 (function () {
   var doneKeys = {};
+  var forceShowClosedList = false;
 
   function injectQueueCSS() {
     if (document.getElementById('gentQueueCSS')) return;
@@ -13,6 +14,22 @@
       '.gent-in-chair { background: linear-gradient(135deg,#064E3B,#0F2922) !important; border: 2px solid #10B981 !important; box-shadow: 0 0 16px rgba(16,185,129,0.35) !important; color: #ECFDF5 !important; }' +
       '.gent-wait-card { background: #1F130C !important; border: 1px solid #4A3525 !important; color: #F7F3EB !important; }';
     document.head.appendChild(st);
+  }
+
+  function getTodayISO() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function getTodayClosedReason() {
+    var d = new Date();
+    if (d.getDay() === 6) return 'Saturday Weekly Holiday';
+    try {
+      var offs = JSON.parse(localStorage.getItem('gent_manual_off_dates') || '{}');
+      var iso = getTodayISO();
+      if (offs[iso]) return offs[iso];
+    } catch (e) {}
+    return '';
   }
 
   function timeToMinutes(tm) {
@@ -33,11 +50,7 @@
     var rest = dt ? s.replace(dt, '').trim() : s;
     var tm = rest.match(/(\d{1,2}:\d{2}\s*(?:AM|PM)?)/i);
     var cleanTm = tm ? tm[1].toUpperCase() : '';
-    return {
-      dt: dt,
-      tm: cleanTm,
-      mins: timeToMinutes(cleanTm)
-    };
+    return { dt: dt, tm: cleanTm, mins: timeToMinutes(cleanTm) };
   }
 
   function parseNameAndPhone(txt) {
@@ -86,10 +99,7 @@
       }
     });
 
-    // Sort chronologically: 8:00 AM pehle, phir 9:00 AM, phir 11:45 AM, phir 1:00 PM
-    items.sort(function (a, b) {
-      return a.mins - b.mins;
-    });
+    items.sort(function (a, b) { return a.mins - b.mins; });
 
     var box = document.getElementById('gentLiveQueueBox');
     if (!box) {
@@ -99,24 +109,52 @@
       cardBox.appendChild(box);
     }
 
-    var sig = items.map(function (x) { return x.key; }).join('||');
+    var closedReason = getTodayClosedReason();
+    var sig = closedReason + '|' + (forceShowClosedList ? '1' : '0') + '|' + items.map(function (x) { return x.key; }).join('||');
     if (box.getAttribute('data-sig') === sig) return;
     box.setAttribute('data-sig', sig);
+
+    // Agar aaj studio band hai aur owner ne override nahi dabaya
+    if (closedReason && !forceShowClosedList) {
+      box.innerHTML =
+        '<div style="background:linear-gradient(135deg,#450A0A,#1F130C);border:2px solid #EF4444;border-radius:16px;padding:18px;text-align:center;color:#FEE2E2;">' +
+          '<div style="font-size:17px;font-weight:900;color:#FCA5A5;margin-bottom:6px;">🚫 આજે સ્ટુડિયો બંધ છે (' + closedReason + ')</div>' +
+          '<div style="font-size:13px;color:#FDE68A;margin-bottom:12px;">આજે કોઈ લાઈવ કતાર ચાલુ નથી.' + (items.length ? (' (આજની ' + items.length + ' જૂની બુકિંગ પેન્ડિંગ છે)') : '') + '</div>' +
+          (items.length ? '<button type="button" id="gentShowClosedBookingsBtn" style="background:#C5A059;color:#1A110B;border:none;padding:9px 14px;border-radius:10px;font-weight:900;font-size:12px;cursor:pointer;">👁️ આજની ' + items.length + ' બુકિંગ જુઓ (WhatsApp માટે)</button>' : '') +
+        '</div>';
+      var showBtn = document.getElementById('gentShowClosedBookingsBtn');
+      if (showBtn) {
+        showBtn.onclick = function () {
+          forceShowClosedList = true;
+          box.removeAttribute('data-sig');
+          buildQueueFromScheduleTable();
+        };
+      }
+      return;
+    }
 
     if (!items.length) {
       box.innerHTML = '<div style="background:#1F130C;border:1px solid #4A3525;border-radius:14px;padding:18px;text-align:center;color:#E8CFA0;font-weight:800;">✅ આજના બધા ગ્રાહકોની સર્વિસ પૂરી થઈ ગઈ છે!</div>';
       return;
     }
 
-    var html = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding:6px 10px;background:#1A110B;border-radius:10px;border:1px solid #3E2C1E;">' +
-      '<span style="font-size:11px;font-weight:900;color:#34D399;">● AUTO-ADVANCE LIVE QUEUE</span>' +
-      '<span style="font-size:12px;font-weight:800;color:#E8CFA0;">Line mein: ' + items.length + '</span></div>';
+    var closedNoticeBar = closedReason
+      ? '<div style="background:#7F1D1D;border:1px solid #EF4444;color:#FEE2E2;padding:8px 10px;border-radius:10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;"><span>🚫 સ્ટુડિયો બંધ છે (' + closedReason + ')</span><button type="button" id="gentHideClosedBtn" style="background:#1F130C;color:#FDE68A;border:1px solid #C5A059;padding:4px 8px;border-radius:6px;font-size:11px;cursor:pointer;">છુપાવો</button></div>'
+      : '';
+
+    var html = closedNoticeBar +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding:6px 10px;background:#1A110B;border-radius:10px;border:1px solid #3E2C1E;">' +
+        '<span style="font-size:11px;font-weight:900;color:#34D399;">● AUTO-ADVANCE LIVE QUEUE</span>' +
+        '<span style="font-size:12px;font-weight:800;color:#E8CFA0;">Line mein: ' + items.length + '</span>' +
+      '</div>';
 
     items.forEach(function (it, idx) {
       var tok = 'G-' + String(idx + 1).padStart(2, '0');
       var timeTag = it.tm ? ('🕒 ' + it.tm) : '';
       var timeParen = it.tm ? (' <span style="font-size:12px;color:#D6C7B2;">(' + it.tm + ')</span>') : '';
-      var wa = encodeURIComponent('Namaste ' + it.nm + ', GENT & CO mein aapka number (' + it.svc + (it.tm ? ' - ' + it.tm : '') + ') abhi aane wala hai!');
+      var wa = encodeURIComponent(closedReason
+        ? ('Namaste ' + it.nm + ', GENT & CO aaj (' + closedReason + ') band hai. Kripya apni ' + it.svc + ' booking kal ke liye reschedule kar lein. Dhanyawad!')
+        : ('Namaste ' + it.nm + ', GENT & CO mein aapka number (' + it.svc + (it.tm ? ' - ' + it.tm : '') + ') abhi aane wala hai!'));
 
       if (idx === 0) {
         html +=
@@ -148,6 +186,15 @@
     });
 
     box.innerHTML = html;
+
+    var hideClosedBtn = document.getElementById('gentHideClosedBtn');
+    if (hideClosedBtn) {
+      hideClosedBtn.onclick = function () {
+        forceShowClosedList = false;
+        box.removeAttribute('data-sig');
+        buildQueueFromScheduleTable();
+      };
+    }
 
     box.querySelectorAll('.gentDoneSlideBtn').forEach(function (btn) {
       btn.onclick = async function () {
