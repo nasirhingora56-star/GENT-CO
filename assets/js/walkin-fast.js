@@ -81,9 +81,7 @@
     var blockedRanges = [];
     var bookedMins = {};
 
-    // Check Studio Settings text on admin page + DB for weekly holiday
-    var pageTxt = (document.body.innerText || '').toLowerCase();
-    if (pageTxt.indexOf('saturday (closed)') !== -1 && dayName === 'Saturday') closedReason = 'Saturday Weekly Holiday';
+    if (dayName === 'Saturday') closedReason = 'Saturday Weekly Holiday';
 
     if (window.supabaseClient) {
       var stTables = ['studio_settings', 'settings', 'business_settings'];
