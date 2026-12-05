@@ -4,9 +4,14 @@
   var cachedBlocks = null;
   var lastBlockFetch = 0;
 
+  function stopGujVoice() {
+    try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+  }
+
   function speakGuj(txt) {
     try {
       if (!('speechSynthesis' in window)) return;
+      if (!document.getElementById('voiceBookModal')) return;
       window.speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(txt);
       u.lang = 'gu-IN';
@@ -34,46 +39,24 @@
     var s = String(txt || '');
     var m = s.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
     if (!m) return -1;
-    var h = parseInt(m[1], 10);
-    var min = parseInt(m[2], 10);
-    var ap = (m[3] || '').toUpperCase();
+    var h = parseInt(m[1], 10), min = parseInt(m[2], 10), ap = (m[3] || '').toUpperCase();
     if (ap === 'PM' && h < 12) h += 12;
     if (ap === 'AM' && h === 12) h = 0;
-    if (!ap && (s.indexOf('બપોરે') !== -1 || s.indexOf('સાંજે') !== -1) && h < 12) h += 12;
     return h * 60 + min;
   }
 
-  // Instant Service Photo Resolver (0-second load)
   function getInstantServiceImgHTML(name) {
     var n = String(name || '').toLowerCase();
-    var primary = 'assets/haircut.jpg';
-    var backups = ['assets/img/haircut.jpg', 'assets/haircut.png', 'assets/haircut.jpeg'];
-
-    if (n.indexOf('facial') !== -1 || n.indexOf('ફેશિયલ') !== -1) {
-      primary = 'assets/facial.jpg';
-      backups = ['assets/img/facial.jpg', 'assets/facial.png', 'assets/facial.jpeg', 'assets/face.jpg'];
-    } else if (n.indexOf('colour') !== -1 || n.indexOf('color') !== -1 || n.indexOf('કલર') !== -1) {
-      primary = 'assets/colour.jpg';
-      backups = ['assets/img/colour.jpg', 'assets/color.jpg', 'assets/colour.png', 'assets/color.png'];
-    } else if (n.indexOf('shave') !== -1 || n.indexOf('clean') !== -1 || n.indexOf('શેવ') !== -1) {
-      primary = 'assets/shave.jpg';
-      backups = ['assets/beard.jpg', 'assets/img/beard.jpg', 'assets/trim.jpg', 'assets/beard.png'];
-    } else if (n.indexOf('beard') !== -1 || n.indexOf('trim') !== -1 || n.indexOf('દાઢી') !== -1) {
-      primary = 'assets/beard.jpg';
-      backups = ['assets/img/beard.jpg', 'assets/trim.jpg', 'assets/beard.png', 'assets/beard.jpeg'];
-    } else if (n.indexOf('hair') !== -1 || n.indexOf('હેરકટ') !== -1) {
-      primary = 'assets/haircut.jpg';
-      backups = ['assets/img/haircut.jpg', 'assets/hair.jpg', 'assets/haircut.png', 'assets/haircut.jpeg'];
-    }
-
-    var chain = backups.map(function (b) { return "'" + b + "'"; }).join(',');
-    return '<img src="' + primary + '" data-bkp="' + chain + '" data-idx="0" ' +
-      'onerror="var list=this.getAttribute(\'data-bkp\').replace(/\'/g,\'\').split(\',\');var i=Number(this.getAttribute(\'data-idx\'));if(i<list.length){this.setAttribute(\'data-idx\',i+1);this.src=list[i];}else{this.outerHTML=\'<div style=font-size:30px;line-height:74px;>✂️</div>\';}" ' +
-      'style="width:74px;height:74px;object-fit:cover;border-radius:12px;border:2px solid #C5A059;display:inline-block;" />';
+    var p = 'assets/haircut.jpg', b = ['assets/img/haircut.jpg', 'assets/haircut.png'];
+    if (n.indexOf('facial') !== -1 || n.indexOf('ફેશિયલ') !== -1) { p = 'assets/facial.jpg'; b = ['assets/img/facial.jpg', 'assets/facial.png']; }
+    else if (n.indexOf('colour') !== -1 || n.indexOf('color') !== -1 || n.indexOf('કલર') !== -1) { p = 'assets/colour.jpg'; b = ['assets/img/colour.jpg', 'assets/color.jpg']; }
+    else if (n.indexOf('shave') !== -1 || n.indexOf('clean') !== -1 || n.indexOf('શેવ') !== -1) { p = 'assets/shave.jpg'; b = ['assets/beard.jpg', 'assets/img/beard.jpg']; }
+    else if (n.indexOf('beard') !== -1 || n.indexOf('trim') !== -1 || n.indexOf('દાઢી') !== -1) { p = 'assets/beard.jpg'; b = ['assets/img/beard.jpg', 'assets/beard.png']; }
+    var chain = b.join(',');
+    return '<img src="' + p + '" data-bkp="' + chain + '" data-idx="0" onerror="var l=this.getAttribute(\'data-bkp\').split(\',\'),i=Number(this.getAttribute(\'data-idx\'));if(i<l.length){this.setAttribute(\'data-idx\',i+1);this.src=l[i];}else{this.outerHTML=\'<div style=font-size:30px;line-height:74px;>✂️</div>\';}" style="width:74px;height:74px;object-fit:cover;border-radius:12px;border:2px solid #C5A059;display:inline-block;" />';
   }
 
-  // Bina button ka background ya text chhupaye, sirf border par patli Golden Line slide karana
-  function injectAllBookingBorderSlide() {
+  function styleAndCenterHeroButtons() {
     if (window.location.pathname.indexOf('admin') !== -1) return;
     if (!document.getElementById('gentCleanBorderCSS')) {
       var st = document.createElement('style');
@@ -81,45 +64,24 @@
       st.textContent =
         '@property --gent-rot { syntax: "<angle>"; initial-value: 0deg; inherits: false; }' +
         '@keyframes gentLineRotate { to { --gent-rot: 360deg; } }' +
-        '.gent-run-border {' +
-          'position: relative !important;' +
-          'isolation: isolate;' +
-        '}' +
-        '.gent-run-border::before {' +
-          'content: "";' +
-          'position: absolute;' +
-          'inset: -2px;' +
-          'border-radius: inherit;' +
-          'padding: 2px;' +
-          'background: conic-gradient(from var(--gent-rot), transparent 0deg, transparent 245deg, #C5A059 295deg, #FFF8DC 335deg, transparent 360deg);' +
-          '-webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);' +
-          '-webkit-mask-composite: xor;' +
-          'mask-composite: exclude;' +
-          'animation: gentLineRotate 2.2s linear infinite;' +
-          'pointer-events: none;' +
-          'z-index: 2;' +
-        '}';
+        '.gent-run-border { position: relative !important; isolation: isolate; }' +
+        '.gent-run-border::before { content: ""; position: absolute; inset: -2px; border-radius: inherit; padding: 2px; background: conic-gradient(from var(--gent-rot), transparent 0deg, transparent 245deg, #C5A059 295deg, #FFF8DC 335deg, transparent 360deg); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: gentLineRotate 2.2s linear infinite; pointer-events: none; z-index: 2; }';
       document.head.appendChild(st);
     }
 
     document.querySelectorAll('button, a').forEach(function (el) {
-      if (el.classList.contains('gent-run-border')) return;
       var t = (el.textContent || '').trim().toUpperCase();
-      var isBookingBtn =
-        t === 'RESERVE YOUR CHAIR' ||
-        t === 'EXPLORE MENU' ||
-        t === 'MY BOOKING' ||
-        t === 'BOOK' ||
-        t === 'BOOK NOW' ||
-        t === 'BOOK THIS' ||
-        t.indexOf('BOOK SELECTED') !== -1 ||
-        t.indexOf('CONFIRM BOOKING') !== -1 ||
-        t.indexOf('સાંભળીને બુક') !== -1 ||
-        t.indexOf('બુકિંગ કન્ફર્મ') !== -1 ||
-        t.indexOf('બુક કરો') !== -1;
-
-      if (isBookingBtn) {
-        el.classList.add('gent-run-border');
+      if (t === 'RESERVE YOUR CHAIR' && el.parentElement) {
+        el.parentElement.style.display = 'flex';
+        el.parentElement.style.flexWrap = 'wrap';
+        el.parentElement.style.justifyContent = 'center';
+        el.parentElement.style.alignItems = 'center';
+        el.parentElement.style.gap = '10px';
+      }
+      if (!el.classList.contains('gent-run-border')) {
+        if (t === 'RESERVE YOUR CHAIR' || t === 'EXPLORE MENU' || t === 'MY BOOKING' || t === 'BOOK' || t.indexOf('BOOK SELECTED') !== -1 || t.indexOf('CONFIRM BOOKING') !== -1 || t.indexOf('સાંભળીને બુક') !== -1 || t.indexOf('બુક કરો') !== -1) {
+          el.classList.add('gent-run-border');
+        }
       }
     });
   }
@@ -131,18 +93,13 @@
     var tables = ['blocked_slots', 'slot_blocks', 'blocked_times', 'holidays'];
     for (var i = 0; i < tables.length; i++) {
       var res = await window.supabaseClient.from(tables[i]).select('*');
-      if (!res.error && Array.isArray(res.data)) {
-        cachedBlocks = res.data;
-        lastBlockFetch = now;
-        return cachedBlocks;
-      }
+      if (!res.error && Array.isArray(res.data)) { cachedBlocks = res.data; lastBlockFetch = now; return cachedBlocks; }
     }
     return [];
   }
 
   function isWeeklyHolidayDate(isoDate) {
-    var bodyTxt = document.body.textContent || '';
-    var m = bodyTxt.match(/Weekly Holiday\s*(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)/i);
+    var m = (document.body.textContent || '').match(/Weekly Holiday\s*(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)/i);
     if (!m) return '';
     var days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     var p = isoDate.split('-');
@@ -153,15 +110,9 @@
 
   function applyBlockToContainer(container, targetDate, rows, anchorEl) {
     if (!container || !targetDate) return;
-    var dayBlocks = rows.filter(function (b) {
-      var bd = normDateStr(b.date || b.block_date || b.slot_date || b.day);
-      return bd === targetDate;
-    });
-
-    var holReason = isWeeklyHolidayDate(targetDate);
-    if (holReason) {
-      dayBlocks = dayBlocks.concat([{ date: targetDate, type: 'Full Day', reason: holReason }]);
-    }
+    var dayBlocks = rows.filter(function (b) { return normDateStr(b.date || b.block_date || b.slot_date || b.day) === targetDate; });
+    var hol = isWeeklyHolidayDate(targetDate);
+    if (hol) dayBlocks = dayBlocks.concat([{ date: targetDate, type: 'Full Day', reason: hol }]);
 
     var banId = (container.id === 'voiceBookModal') ? 'gentVoiceBlockBan' : 'gentMainBlockBan';
     var oldBanner = document.getElementById(banId);
@@ -169,41 +120,30 @@
     if (!dayBlocks.length) {
       if (oldBanner) oldBanner.remove();
       container.querySelectorAll('button[data-gent-locked="1"]').forEach(function (btn) {
-        btn.disabled = false;
-        btn.style.opacity = '';
-        btn.style.textDecoration = '';
-        btn.style.pointerEvents = '';
-        btn.removeAttribute('data-gent-locked');
+        btn.disabled = false; btn.style.opacity = ''; btn.style.textDecoration = ''; btn.style.pointerEvents = ''; btn.removeAttribute('data-gent-locked');
       });
       return;
     }
 
-    var isFullDay = dayBlocks.some(function (b) {
+    var isFull = dayBlocks.some(function (b) {
       var tp = String(b.type || b.block_type || b.time || '').toLowerCase();
       return tp.indexOf('full') !== -1 || (!b.start_time && !b.start && !b.from_time);
     });
 
-    if (isFullDay) {
-      var reason = dayBlocks[0].reason || 'Blocked';
-      var msg = '🚫 આ તારીખે સ્ટુડિયો બંધ છે (' + reason + ') • કૃપા કરીને બીજી તારીખ પસંદ કરો';
-      if (oldBanner) {
-        if (oldBanner.innerHTML !== msg) oldBanner.innerHTML = msg;
-      } else if (anchorEl && anchorEl.parentNode) {
+    if (isFull) {
+      var msg = '🚫 આ તારીખે સ્ટુડિયો બંધ છે (' + (dayBlocks[0].reason || 'Blocked') + ') • કૃપા કરીને બીજી તારીખ પસંદ કરો';
+      if (oldBanner) { if (oldBanner.innerHTML !== msg) oldBanner.innerHTML = msg; }
+      else if (anchorEl && anchorEl.parentNode) {
         var ban = document.createElement('div');
         ban.id = banId;
-        ban.className = 'gentBlockBanner';
         ban.style.cssText = 'background:#FEE2E2;border:2px solid #DC2626;color:#991B1B;padding:12px;border-radius:12px;text-align:center;font-weight:900;font-size:13px;margin:10px 0;';
         ban.innerHTML = msg;
         anchorEl.parentNode.insertBefore(ban, anchorEl);
       }
-
       container.querySelectorAll('button').forEach(function (btn) {
         var t = (btn.textContent || '').trim();
         if (/\d{1,2}:\d{2}/.test(t) || t.toUpperCase().indexOf('CONFIRM') !== -1 || t.indexOf('કન્ફર્મ') !== -1) {
-          btn.disabled = true;
-          btn.style.opacity = '0.35';
-          btn.style.pointerEvents = 'none';
-          btn.setAttribute('data-gent-locked', '1');
+          btn.disabled = true; btn.style.opacity = '0.35'; btn.style.pointerEvents = 'none'; btn.setAttribute('data-gent-locked', '1');
         }
       });
     } else {
@@ -211,71 +151,60 @@
       container.querySelectorAll('button').forEach(function (btn) {
         var sMin = parseSlotToMins(btn.textContent);
         if (sMin < 0) return;
-        var isBlockedSlot = dayBlocks.some(function (b) {
-          var st = parseSlotToMins(b.start_time || b.start || b.from_time);
-          var en = parseSlotToMins(b.end_time || b.end || b.to_time);
+        var blocked = dayBlocks.some(function (b) {
+          var st = parseSlotToMins(b.start_time || b.start || b.from_time), en = parseSlotToMins(b.end_time || b.end || b.to_time);
           return st >= 0 && en > st && sMin >= st && sMin < en;
         });
-        if (isBlockedSlot) {
-          btn.disabled = true;
-          btn.style.opacity = '0.35';
-          btn.style.textDecoration = 'line-through';
-          btn.style.pointerEvents = 'none';
-          btn.setAttribute('data-gent-locked', '1');
-        }
+        if (blocked) { btn.disabled = true; btn.style.opacity = '0.35'; btn.style.textDecoration = 'line-through'; btn.style.pointerEvents = 'none'; btn.setAttribute('data-gent-locked', '1'); }
       });
     }
   }
 
   function buildTopActionBar() {
-    if (window.location.pathname.indexOf('admin') !== -1) return;
-    if (document.getElementById('gentVoiceTopBar')) return;
-
+    if (window.location.pathname.indexOf('admin') !== -1 || document.getElementById('gentVoiceTopBar')) return;
     var bar = document.createElement('div');
     bar.id = 'gentVoiceTopBar';
-    bar.style.cssText = 'background:#1F130C;border-bottom:1px solid #C5A059;padding:8px 10px;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:9990;';
+    bar.style.cssText = 'width:100%;background:#1F130C;border-bottom:1px solid #C5A059;padding:8px 10px;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:9990;box-sizing:border-box;';
     bar.innerHTML =
       '<button type="button" id="openVoiceBookBtn" style="background:#C5A059;color:#1A110B;border:none;padding:8px 14px;border-radius:10px;font-weight:900;font-size:13px;cursor:pointer;">🔊 સાંભળીને બુક કરો</button>' +
       '<a href="tel:+919023213886" style="background:#2B1B12;color:#E8CFA0;border:1px solid #8C6D3F;padding:8px 14px;border-radius:10px;font-weight:800;font-size:13px;text-decoration:none;">📞 ફોન કરો</a>' +
       '<button type="button" id="shareStudioLinkBtn" style="background:#14532D;color:#DCFCE7;border:1px solid #22C55E;padding:8px 14px;border-radius:10px;font-weight:800;font-size:13px;cursor:pointer;">📲 લિંક શેર કરો</button>';
-
     document.body.insertBefore(bar, document.body.firstChild);
 
     if (!document.getElementById('gentGuideStrip')) {
       var guide = document.createElement('div');
       guide.id = 'gentGuideStrip';
-      guide.style.cssText = 'background:#2B1B12;color:#E8CFA0;font-size:12px;font-weight:800;padding:6px 10px;text-align:center;border-bottom:1px solid #5C4535;white-space:nowrap;overflow-x:auto;';
+      guide.style.cssText = 'width:100%;background:#2B1B12;color:#E8CFA0;font-size:12px;font-weight:800;padding:6px 10px;text-align:center;border-bottom:1px solid #5C4535;box-sizing:border-box;';
       guide.innerHTML = 'પહેલી વાર બુક કરો છો? 👉 &nbsp; 1️⃣ કામ દબાવો &nbsp;•&nbsp; 2️⃣ સમય દબાવો &nbsp;•&nbsp; 3️⃣ નંબર નાખી OK કરો';
       bar.parentNode.insertBefore(guide, bar.nextSibling);
     }
 
     document.getElementById('shareStudioLinkBtn').onclick = function () {
-      var url = window.location.origin;
-      var msg = 'GENT & CO Men\'s Grooming Studio - Online Seat Book Karo: ' + url;
-      if (navigator.share) {
-        navigator.share({ title: 'GENT & CO', text: msg, url: url }).catch(function () {});
-      } else {
-        window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
-      }
+      var url = window.location.origin, msg = 'GENT & CO Men\'s Grooming Studio - Online Seat Book Karo: ' + url;
+      if (navigator.share) navigator.share({ title: 'GENT & CO', text: msg, url: url }).catch(function () {});
+      else window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
     };
-
     document.getElementById('openVoiceBookBtn').onclick = openVoiceModal;
   }
 
-  async function openVoiceModal() {
-    var old = document.getElementById('voiceBookModal');
-    if (old) old.remove();
+  function closeVoiceModal() {
+    stopGujVoice();
+    var m = document.getElementById('voiceBookModal');
+    if (m) m.remove();
+  }
 
+  async function openVoiceModal() {
+    closeVoiceModal();
     var modal = document.createElement('div');
     modal.id = 'voiceBookModal';
     modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto;';
     modal.innerHTML =
-      '<div style="background:#F7F3EB;border:3px solid #C5A059;border-radius:18px;width:100%;max-width:440px;max-height:92vh;overflow-y:auto;font-family:sans-serif;color:#1F130C;">' +
+      '<div id="voiceBookCard" style="background:#F7F3EB;border:3px solid #C5A059;border-radius:18px;width:100%;max-width:440px;max-height:92vh;overflow-y:auto;font-family:sans-serif;color:#1F130C;">' +
         '<div style="background:#1F130C;color:#F7F3EB;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:2;">' +
           '<div style="font-weight:900;font-size:16px;color:#E8CFA0;">🔊 સાંભળીને બુકિંગ કરો</div>' +
           '<div style="display:flex;gap:8px;">' +
             '<button type="button" id="vReplayBtn" style="background:#C5A059;color:#1A110B;border:none;padding:6px 12px;border-radius:8px;font-weight:900;font-size:12px;cursor:pointer;">🔊 ફરી સાંભળો</button>' +
-            '<button type="button" onclick="document.getElementById(\'voiceBookModal\').remove()" style="background:#3E2C1E;color:#FFF;border:none;padding:6px 12px;border-radius:8px;font-weight:900;cursor:pointer;">✕</button>' +
+            '<button type="button" id="vCloseBtn" style="background:#3E2C1E;color:#FFF;border:none;padding:6px 12px;border-radius:8px;font-weight:900;cursor:pointer;">✕</button>' +
           '</div>' +
         '</div>' +
         '<div style="padding:14px;">' +
@@ -293,6 +222,9 @@
       '</div>';
     document.body.appendChild(modal);
 
+    document.getElementById('vCloseBtn').onclick = closeVoiceModal;
+    modal.onclick = function (e) { if (e.target === modal) closeVoiceModal(); };
+
     var introTxt = 'નમસ્તે! પહેલા તમારે શું કરાવવું છે તે ફોટો દબાવો, પછી નીચે સમય દબાવો અને મોબાઈલ નંબર લખીને લીલું બટન દબાવો.';
     speakGuj(introTxt);
     document.getElementById('vReplayBtn').onclick = function () { speakGuj(introTxt); };
@@ -302,21 +234,16 @@
       var r = await window.supabaseClient.from('services').select('*');
       var list = (r.data || []).filter(function (s) { return s.is_active !== false; });
       svcGrid.innerHTML = list.map(function (s, idx) {
-        return '<div class="vSvcCard" data-idx="' + idx + '" data-photo-done="1" style="background:#FFF;border:2px solid #D6C7B2;border-radius:12px;padding:12px;text-align:center;cursor:pointer;">' +
+        return '<div class="vSvcCard" data-idx="' + idx + '" style="background:#FFF;border:2px solid #D6C7B2;border-radius:12px;padding:12px;text-align:center;cursor:pointer;">' +
           '<div style="margin-bottom:6px;">' + getInstantServiceImgHTML(s.name) + '</div>' +
           '<div style="font-weight:900;font-size:13px;">' + s.name + '</div>' +
-          '<div style="font-weight:800;font-size:13px;color:#8C6D3F;">₹' + s.price + '</div>' +
-        '</div>';
+          '<div style="font-weight:800;font-size:13px;color:#8C6D3F;">₹' + s.price + '</div></div>';
       }).join('');
 
       svcGrid.querySelectorAll('.vSvcCard').forEach(function (card) {
         card.onclick = function () {
-          svcGrid.querySelectorAll('.vSvcCard').forEach(function (c) {
-            c.style.background = '#FFF';
-            c.style.borderColor = '#D6C7B2';
-          });
-          card.style.background = '#FEF3C7';
-          card.style.borderColor = '#1F130C';
+          svcGrid.querySelectorAll('.vSvcCard').forEach(function (c) { c.style.background = '#FFF'; c.style.borderColor = '#D6C7B2'; });
+          card.style.background = '#FEF3C7'; card.style.borderColor = '#1F130C';
           activeVoiceSvc = list[Number(card.getAttribute('data-idx'))];
           speakGuj(activeVoiceSvc.name + ' પસંદ કર્યું છે. હવે સમય દબાવો.');
         };
@@ -331,12 +258,8 @@
 
     slotGrid.querySelectorAll('.vSlotBtn').forEach(function (b) {
       b.onclick = function () {
-        slotGrid.querySelectorAll('.vSlotBtn').forEach(function (x) {
-          x.style.background = '#FFF';
-          x.style.color = '#1F130C';
-        });
-        b.style.background = '#1F130C';
-        b.style.color = '#E8CFA0';
+        slotGrid.querySelectorAll('.vSlotBtn').forEach(function (x) { x.style.background = '#FFF'; x.style.color = '#1F130C'; });
+        b.style.background = '#1F130C'; b.style.color = '#E8CFA0';
         activeVoiceSlot = b.getAttribute('data-sl');
         speakGuj(activeVoiceSlot + ' સમય પસંદ કર્યો છે. હવે મોબાઈલ નંબર લખો.');
       };
@@ -345,52 +268,31 @@
     document.getElementById('vConfirmBtn').onclick = async function () {
       var ph = (document.getElementById('vPhone').value || '').replace(/\D/g, '');
       var nm = (document.getElementById('vName').value || '').trim() || 'Guest';
-      if (!activeVoiceSvc) { speakGuj('કૃપા કરીને પહેલા સર્વિસ પસંદ કરો'); alert('પહેલા સર્વિસ પસંદ કરો'); return; }
-      if (!activeVoiceSlot) { speakGuj('કૃપા કરીને સમય પસંદ કરો'); alert('સમય પસંદ કરો'); return; }
-      if (ph.length !== 10) { speakGuj('કૃપા કરીને 10 અંકનો મોબાઈલ નંબર લખો'); alert('10 અંકનો મોબાઈલ નંબર લખો'); return; }
+      if (!activeVoiceSvc) { speakGuj('કૃપા કરીને પહેલા સર્વિસ પસંદ કરો'); return; }
+      if (!activeVoiceSlot) { speakGuj('કૃપા કરીને સમય પસંદ કરો'); return; }
+      if (ph.length !== 10) { speakGuj('કૃપા કરીને 10 અંકનો મોબાઈલ નંબર લખો'); return; }
 
       this.textContent = '⏳ બુક થઈ રહ્યું છે...';
-      var today = getTodayISO();
-      var mins = parseSlotToMins(activeVoiceSlot);
-      var hh = String(Math.floor(mins / 60)).padStart(2, '0');
-      var mm = String(mins % 60).padStart(2, '0');
-      var isoStart = today + 'T' + hh + ':' + mm + ':00+05:30';
+      var today = getTodayISO(), mins = parseSlotToMins(activeVoiceSlot);
+      var isoStart = today + 'T' + String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0') + ':00+05:30';
+      var ins = await window.supabaseClient.from('appointments').insert([{ customer_name: nm, customer_phone: ph, service_id: activeVoiceSvc.id, service_name: activeVoiceSvc.name, total_price: activeVoiceSvc.price, start_time: isoStart, status: 'confirmed' }]);
 
-      var ins = await window.supabaseClient.from('appointments').insert([{
-        customer_name: nm,
-        customer_phone: ph,
-        service_id: activeVoiceSvc.id,
-        service_name: activeVoiceSvc.name,
-        total_price: activeVoiceSvc.price,
-        start_time: isoStart,
-        status: 'confirmed'
-      }]);
-
-      if (ins.error) {
-        alert('Booking Blocked: ' + ins.error.message);
-        this.textContent = '✅ બુકિંગ કન્ફર્મ કરો';
-      } else {
-        speakGuj('તમારું બુકિંગ કન્ફર્મ થઈ ગયું છે. આભાર!');
-        alert('✅ બુકિંગ કન્ફર્મ થઈ ગયું છે!');
-        modal.remove();
-      }
+      if (ins.error) { alert('Booking Blocked: ' + ins.error.message); this.textContent = '✅ બુકિંગ કન્ફર્મ કરો'; }
+      else { closeVoiceModal(); alert('✅ બુકિંગ કન્ફર્મ થઈ ગયું છે!'); }
     };
   }
 
   setInterval(async function () {
+    if (!document.getElementById('voiceBookModal')) stopGujVoice();
     buildTopActionBar();
-    injectAllBookingBorderSlide();
+    styleAndCenterHeroButtons();
     var rows = await getBlockedRows();
-
     var vGrid = document.getElementById('vSlotGrid');
-    if (vGrid) {
-      applyBlockToContainer(document.getElementById('voiceBookModal'), getTodayISO(), rows, vGrid);
-    }
-
+    if (vGrid) applyBlockToContainer(document.getElementById('voiceBookModal'), getTodayISO(), rows, vGrid);
     document.querySelectorAll('select, input[type="date"]').forEach(function (el) {
       var dStr = normDateStr(el.value);
-      if (!dStr) return;
-      applyBlockToContainer(el.closest('div[id]') || el.parentElement.parentElement, dStr, rows, el.nextSibling || el);
+      if (dStr) applyBlockToContainer(el.closest('div[id]') || el.parentElement.parentElement, dStr, rows, el.nextSibling || el);
     });
   }, 450);
 })();
+      
