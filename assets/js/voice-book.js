@@ -375,6 +375,62 @@
   } else {
     addSlidingHeroBorders();
   }
+    // Blocked Slots (Full Day / Specific Time) ko Voice Booking mein automatically lock karna
+  async function enforceBlockedSlotsOnVoice() {
+    if (!window.supabaseClient) return;
+    var dtEl = document.getElementById('vDate');
+    var grid = document.getElementById('vSlotGrid');
+    if (!dtEl || !grid || !dtEl.value) return;
+
+    var dt = dtEl.value;
+    var r = await window.supabaseClient.from('blocked_slots').select('*');
+    if (!r.data) return;
+
+    var dayBlocks = r.data.filter(function (b) {
+      var bDate = String(b.date || b.block_date || b.slot_date || '').slice(0, 10);
+      return bDate === dt;
+    });
+    if (!dayBlocks.length) return;
+
+    function toMin(t) {
+      var m = String(t || '').match(/(\d{1,2}):(\d{2})/);
+      if (!m) return -1;
+      return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    }
+
+    var isFullDay = dayBlocks.some(function (b) {
+      var tp = String(b.type || b.block_type || b.time || '').toLowerCase();
+      return tp.indexOf('full') !== -1 || (!b.start_time && !b.start);
+    });
+
+    if (isFullDay) {
+      var reason = dayBlocks[0].reason || 'Holiday / Off Day';
+      grid.innerHTML =
+        '<div style="grid-column:1/-1;background:#FEE2E2;border:2px solid #DC2626;color:#991B1B;padding:14px;border-radius:12px;text-align:center;font-weight:900;font-size:14px;">' +
+          '🚫 આ તારીખે સ્ટુડિયો બંધ છે (' + reason + ')<br>' +
+          '<span style="font-size:12px;font-weight:700;">કૃપા કરીને બીજી તારીખ પસંદ કરો</span>' +
+        '</div>';
+      return;
+    }
+
+    grid.querySelectorAll('button').forEach(function (btn) {
+      var sMin = toMin(btn.textContent);
+      if (sMin < 0) return;
+      var blocked = dayBlocks.some(function (b) {
+        var st = toMin(b.start_time || b.start);
+        var en = toMin(b.end_time || b.end);
+        return st >= 0 && en > st && sMin >= st && sMin < en;
+      });
+      if (blocked) {
+        btn.disabled = true;
+        btn.style.opacity = '0.35';
+        btn.style.textDecoration = 'line-through';
+        btn.style.pointerEvents = 'none';
+      }
+    });
+  }
+
+  setInterval(enforceBlockedSlotsOnVoice, 500);
   
 })();
 
