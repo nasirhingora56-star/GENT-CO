@@ -520,13 +520,33 @@
         window.speechSynthesis.cancel();
         var u = new SpeechSynthesisUtterance(msg);
         u.lang = 'gu-IN';
-        u.rate = 0.95;
+        u.rate = 0.92;
         window.speechSynthesis.speak(u);
       }
     } catch (err) {}
   }
 
-  var introBol = 'પહેલા સર્વિસ પસંદ કરો, પછી સમય દબાવો અને 10 અંકનો મોબાઈલ નંબર લખીને બુકિંગ કન્ફર્મ કરો.';
+  function toMinsLocal(t) {
+    var m = String(t || '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+    if (!m) return -1;
+    var h = parseInt(m[1], 10), min = parseInt(m[2], 10), ap = (m[3] || '').toUpperCase();
+    if (ap === 'PM' && h < 12) h += 12;
+    if (ap === 'AM' && h === 12) h = 0;
+    return h * 60 + min;
+  }
+
+  function durFromText(txt) {
+    var m = String(txt || '').match(/(\d+)\s*m\b/i);
+    if (m) return parseInt(m[1], 10);
+    var l = String(txt || '').toLowerCase();
+    if (l.indexOf('shave') !== -1) return 10;
+    if (l.indexOf('beard') !== -1) return 25;
+    if (l.indexOf('wedding') !== -1 || l.indexOf('groom') !== -1) return 210;
+    if (l.indexOf('facial') !== -1 || l.indexOf('haircut') !== -1) return 60;
+    return 20;
+  }
+
+  var introBol = 'પહેલા કામ પસંદ કરો, પછી સમયનું બટન દબાવો અને છેલ્લે મોબાઈલ નંબર લખીને લીલું બટન દબાવો.';
   bolGuj(introBol);
 
   var wrap = document.createElement('div');
@@ -534,25 +554,28 @@
   wrap.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;padding:12px;';
   wrap.innerHTML =
     '<div style="background:#F7F3EB;border:3px solid #C5A059;border-radius:16px;padding:18px;width:100%;max-width:400px;color:#1F130C;font-family:sans-serif;">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:12px;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:10px;">' +
         '<strong style="font-size:15px;">🔊 સાંભળીને બુકિંગ કરો</strong>' +
         '<div style="display:flex;gap:6px;">' +
           '<button type="button" id="gentFbSpeakBtn" style="background:#C5A059;color:#1A110B;border:none;padding:6px 10px;border-radius:8px;font-weight:900;font-size:12px;cursor:pointer;">🔊 ફરી સાંભળો</button>' +
           '<button type="button" id="gentFallbackCloseVoice" style="background:#1F130C;color:#FFF;border:none;padding:6px 10px;border-radius:8px;font-weight:900;cursor:pointer;">✕</button>' +
         '</div>' +
       '</div>' +
+      '<div style="font-size:12px;font-weight:800;margin-bottom:4px;">1️⃣ કામ પસંદ કરો</div>' +
       '<select id="gentFbSvc" style="width:100%;padding:10px;border-radius:8px;border:1px solid #8C6D3F;margin-bottom:10px;font-size:14px;background:#FFF;">' +
-        '<option value="Clean shave|30|10">Clean shave - ₹30</option>' +
-        '<option value="Beard Trim|59|25">Beard Trim - ₹59</option>' +
-        '<option value="Haircut & Beard|119|60">Haircut & Beard - ₹119</option>' +
-        '<option value="Hair Colour|89|20">Hair Colour - ₹89</option>' +
-        '<option value="Men\'s Facial|299|60">Men\'s Facial - ₹299</option>' +
-        '<option value="Wedding Groom Package|1299|210">Wedding Groom Package - ₹1299</option>' +
+        '<option value="Clean shave|30|10">Clean shave - ₹30 (10m)</option>' +
+        '<option value="Beard Trim|59|25">Beard Trim - ₹59 (25m)</option>' +
+        '<option value="Haircut & Beard|119|60">Haircut & Beard - ₹119 (60m)</option>' +
+        '<option value="Hair Colour|89|20">Hair Colour - ₹89 (20m)</option>' +
+        '<option value="Men\'s Facial|299|60">Men\'s Facial - ₹299 (60m)</option>' +
+        '<option value="Wedding Groom Package|1299|210">Wedding Groom Package - ₹1299 (210m)</option>' +
       '</select>' +
-      '<div id="gentFbSlotBtns" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;"></div>' +
-      '<input id="gentFbTime" type="text" placeholder="સમય (દા.ત. 06:00 PM)" style="width:100%;padding:10px;border-radius:8px;border:1px solid #8C6D3F;margin-bottom:8px;font-size:14px;box-sizing:border-box;" />' +
-      '<input id="gentFbPhone" type="tel" maxlength="10" placeholder="10 અંકનો મોબાઈલ નંબર" style="width:100%;padding:10px;border-radius:8px;border:2px solid #8C6D3F;margin-bottom:12px;font-size:15px;box-sizing:border-box;" />' +
-      '<button type="button" id="gentFbSave" style="width:100%;background:#10B981;color:#052E16;border:none;padding:12px;border-radius:10px;font-weight:900;font-size:15px;cursor:pointer;">✅ બુકિંગ કન્ફર્મ કરો</button>' +
+      '<div style="font-size:12px;font-weight:800;margin-bottom:6px;">2️⃣ ખાલી સમય દબાવો</div>' +
+      '<div id="gentFbSlotBtns" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px;"></div>' +
+      '<input id="gentFbTime" type="hidden" />' +
+      '<div style="font-size:12px;font-weight:800;margin-bottom:4px;">3️⃣ મોબાઈલ નંબર (10 અંક)</div>' +
+      '<input id="gentFbPhone" type="tel" maxlength="10" placeholder="10 અંકનો મોબાઈલ નંબર" style="width:100%;padding:11px;border-radius:8px;border:2px solid #8C6D3F;margin-bottom:12px;font-size:16px;font-weight:800;box-sizing:border-box;" />' +
+      '<button type="button" id="gentFbSave" style="width:100%;background:#10B981;color:#052E16;border:none;padding:13px;border-radius:10px;font-weight:900;font-size:15px;cursor:pointer;">✅ બુકિંગ કન્ફર્મ કરો</button>' +
     '</div>';
 
   document.body.appendChild(wrap);
@@ -561,34 +584,67 @@
   var timeInp = document.getElementById('gentFbTime');
   var svcSel = document.getElementById('gentFbSvc');
 
-  var now = new Date();
-  var nowMins = now.getHours() * 60 + now.getMinutes();
-  var quickSlots = ['05:00 PM','05:30 PM','06:00 PM','06:30 PM','07:00 PM','07:30 PM'];
-  quickSlots.forEach(function (sl) {
-    var m = sl.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
-    var hh = parseInt(m[1], 10), mm = parseInt(m[2], 10);
-    if (m[3].toUpperCase() === 'PM' && hh < 12) hh += 12;
-    if (hh * 60 + mm < nowMins) return;
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = sl;
-    b.style.cssText = 'background:#FFF;border:1.5px solid #8C6D3F;color:#1F130C;padding:8px 4px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;';
-    b.onclick = function () {
-      timeInp.value = sl;
-      bolGuj(sl + ' સમય પસંદ કર્યો છે.');
-    };
-    slotBox.appendChild(b);
-  });
+  async function paintFreeButtons() {
+    var d = new Date();
+    var iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    var nowMins = d.getHours() * 60 + d.getMinutes();
+    var parts = (svcSel.value || 'Clean shave|30|10').split('|');
+    var reqDur = Number(parts[2]) || 15;
+    var busy = [];
+
+    if (window.supabaseClient) {
+      var r = await window.supabaseClient.from('appointments').select('*');
+      (r.data || []).forEach(function (a) {
+        var st = String(a.status || '').toLowerCase();
+        if (st === 'cancelled' || st === 'completed') return;
+        var ad = String(a.date || a.appointment_date || a.booking_date || '').slice(0, 10);
+        if (ad !== iso) return;
+        var sM = toMinsLocal(a.start_time || a.time || a.slot_time);
+        if (sM < 0) return;
+        var eM = toMinsLocal(a.end_time);
+        var dM = (eM > sM) ? (eM - sM) : durFromText(a.service_name);
+        busy.push([sM, sM + dM]);
+      });
+    }
+
+    timeInp.value = '';
+    slotBox.innerHTML = '';
+    var list = ['05:00 PM','05:15 PM','05:30 PM','05:45 PM','06:00 PM','06:15 PM','06:30 PM','06:45 PM','07:00 PM','07:15 PM','07:30 PM'];
+    list.forEach(function (sl) {
+      var m = toMinsLocal(sl);
+      var endM = m + reqDur;
+      var clash = busy.some(function (rng) { return m < rng[1] && endM > rng[0]; });
+      if (m < nowMins || clash) return;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = sl;
+      b.style.cssText = 'background:#FFF;border:1.5px solid #8C6D3F;color:#1F130C;padding:9px 4px;border-radius:8px;font-weight:900;font-size:12px;cursor:pointer;';
+      b.onclick = function () {
+        slotBox.querySelectorAll('button').forEach(function (x) {
+          x.style.background = '#FFF';
+          x.style.color = '#1F130C';
+        });
+        b.style.background = '#1F130C';
+        b.style.color = '#E8CFA0';
+        timeInp.value = sl;
+        bolGuj(sl + ' સમય પસંદ કર્યો છે.');
+      };
+      slotBox.appendChild(b);
+    });
+
+    if (!slotBox.children.length) {
+      slotBox.innerHTML = '<div style="grid-column:1/-1;font-size:12px;font-weight:800;color:#991B1B;">આજે આ સમય માટે કોઈ ખાલી સ્લોટ નથી.</div>';
+    }
+  }
 
   svcSel.onchange = function () {
-    var txt = svcSel.options[svcSel.selectedIndex].text;
-    bolGuj(txt + ' પસંદ કર્યું છે.');
+    paintFreeButtons();
+    bolGuj(svcSel.options[svcSel.selectedIndex].text + ' પસંદ કર્યું છે.');
   };
 
-  document.getElementById('gentFbSpeakBtn').onclick = function () {
-    bolGuj(introBol);
-  };
+  paintFreeButtons();
 
+  document.getElementById('gentFbSpeakBtn').onclick = function () { bolGuj(introBol); };
   document.getElementById('gentFallbackCloseVoice').onclick = function () {
     try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (err) {}
     wrap.remove();
@@ -598,18 +654,38 @@
     var ph = (document.getElementById('gentFbPhone').value || '').replace(/\D/g, '');
     var tm = (timeInp.value || '').trim();
     var parts = (svcSel.value || 'Clean shave|30|10').split('|');
-    if (!tm) { bolGuj('કૃપા કરીને સમય લખો'); alert('કૃપા કરીને સમય લખો'); return; }
+    if (!tm) { bolGuj('કૃપા કરીને સમયનું બટન દબાવો'); alert('કૃપા કરીને સમયનું બટન દબાવો'); return; }
     if (ph.length !== 10) { bolGuj('કૃપા કરીને 10 અંકનો મોબાઈલ નંબર લખો'); alert('કૃપા કરીને 10 અંકનો મોબાઈલ નંબર લખો'); return; }
     if (!window.supabaseClient) { alert('Supabase જોડાયેલ નથી'); return; }
 
     var d = new Date();
     var iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    var m = tm.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
-    var hh = m ? parseInt(m[1], 10) : 18;
-    var mm = m ? m[2] : '00';
-    var ap = (m && m[3] ? m[3] : '').toUpperCase();
-    if (ap === 'PM' && hh < 12) hh += 12;
-    if (ap === 'AM' && hh === 12) hh = 0;
+    var startM = toMinsLocal(tm);
+    var reqDur = Number(parts[2]) || 15;
+    var endM = startM + reqDur;
+
+    var check = await window.supabaseClient.from('appointments').select('*');
+    var overlapFound = (check.data || []).some(function (a) {
+      var st = String(a.status || '').toLowerCase();
+      if (st === 'cancelled' || st === 'completed') return false;
+      var ad = String(a.date || a.appointment_date || a.booking_date || '').slice(0, 10);
+      if (ad !== iso) return false;
+      var sM = toMinsLocal(a.start_time || a.time || a.slot_time);
+      if (sM < 0) return false;
+      var eM = toMinsLocal(a.end_time);
+      var dM = (eM > sM) ? (eM - sM) : durFromText(a.service_name);
+      return startM < (sM + dM) && endM > sM;
+    });
+
+    if (overlapFound) {
+      bolGuj('આ સમય પહેલેથી બુક થઈ ગયો છે, બીજો સમય દબાવો.');
+      alert('આ સમય પહેલેથી બુક થઈ ગયો છે, કૃપા કરીને બીજો સમય પસંદ કરો.');
+      paintFreeButtons();
+      return;
+    }
+
+    var start24 = String(Math.floor(startM / 60)).padStart(2, '0') + ':' + String(startM % 60).padStart(2, '0') + ':00';
+    var end24 = String(Math.floor(endM / 60) % 24).padStart(2, '0') + ':' + String(endM % 60).padStart(2, '0') + ':00';
 
     var ins = await window.supabaseClient.from('appointments').insert([{
       customer_name: 'Guest',
@@ -617,7 +693,8 @@
       service_name: parts[0],
       price: Number(parts[1]) || 0,
       date: iso,
-      start_time: String(hh).padStart(2, '0') + ':' + mm + ':00',
+      start_time: start24,
+      end_time: end24,
       time: tm,
       status: 'confirmed'
     }]);
@@ -627,5 +704,5 @@
     wrap.remove();
     alert('✅ બુકિંગ કન્ફર્મ થઈ ગયું છે!');
   };
-});
+}) 
 })();
