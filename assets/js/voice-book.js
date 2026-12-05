@@ -43,6 +43,50 @@
     return h * 60 + min;
   }
 
+  // Hero Buttons (RESERVE YOUR CHAIR, EXPLORE MENU, MY BOOKING) par Golden Sliding Border Line
+  function injectHeroBorderSlide() {
+    if (window.location.pathname.indexOf('admin') !== -1) return;
+    if (!document.getElementById('gentHeroSlideCSS')) {
+      var st = document.createElement('style');
+      st.id = 'gentHeroSlideCSS';
+      st.textContent =
+        '@property --gent-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }' +
+        '@keyframes gentBorderSpin { to { --gent-angle: 360deg; } }' +
+        '@keyframes gentShineSweep { 0% { left: -75%; } 60%, 100% { left: 130%; } }' +
+        '.gent-slide-border {' +
+          'position: relative !important;' +
+          'overflow: hidden !important;' +
+          'border: 2px solid transparent !important;' +
+          'background-origin: border-box !important;' +
+          'background-clip: padding-box, border-box !important;' +
+          'animation: gentBorderSpin 2.6s linear infinite !important;' +
+        '}' +
+        '.gent-slide-border::after {' +
+          'content: "";' +
+          'position: absolute;' +
+          'top: 0; left: -75%;' +
+          'width: 50%; height: 100%;' +
+          'background: linear-gradient(120deg, transparent, rgba(255, 243, 205, 0.55), transparent);' +
+          'transform: skewX(-22deg);' +
+          'animation: gentShineSweep 2.8s ease-in-out infinite;' +
+          'pointer-events: none;' +
+        '}';
+      document.head.appendChild(st);
+    }
+
+    document.querySelectorAll('button, a').forEach(function (el) {
+      if (el.classList.contains('gent-slide-border')) return;
+      var t = (el.textContent || '').trim().toUpperCase();
+      if (t === 'RESERVE YOUR CHAIR') {
+        el.classList.add('gent-slide-border');
+        el.style.backgroundImage = 'linear-gradient(#C5A059, #C5A059), conic-gradient(from var(--gent-angle), #5C4535 0%, #FFF3CD 25%, #C5A059 50%, #FFF3CD 75%, #5C4535 100%)';
+      } else if (t === 'EXPLORE MENU' || t === 'MY BOOKING') {
+        el.classList.add('gent-slide-border');
+        el.style.backgroundImage = 'linear-gradient(#24170E, #24170E), conic-gradient(from var(--gent-angle), #3E2C1E 0%, #FDE68A 25%, #C5A059 50%, #FDE68A 75%, #3E2C1E 100%)';
+      }
+    });
+  }
+
   async function getBlockedRows() {
     if (!window.supabaseClient) return [];
     var now = Date.now();
@@ -298,6 +342,7 @@
 
   setInterval(async function () {
     buildTopActionBar();
+    injectHeroBorderSlide();
     var rows = await getBlockedRows();
 
     var vGrid = document.getElementById('vSlotGrid');
@@ -312,3 +357,4 @@
     });
   }, 500);
 })();
+          
