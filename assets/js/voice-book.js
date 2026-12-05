@@ -160,6 +160,14 @@
 
     document.body.insertBefore(bar, document.body.firstChild);
 
+    if (!document.getElementById('gentGuideStrip')) {
+      var guide = document.createElement('div');
+      guide.id = 'gentGuideStrip';
+      guide.style.cssText = 'background:#2B1B12;color:#E8CFA0;font-size:12px;font-weight:800;padding:6px 10px;text-align:center;border-bottom:1px solid #5C4535;white-space:nowrap;overflow-x:auto;';
+      guide.innerHTML = 'પહેલી વાર બુક કરો છો? 👉 &nbsp; 1️⃣ કામ દબાવો &nbsp;•&nbsp; 2️⃣ સમય દબાવો &nbsp;•&nbsp; 3️⃣ નંબર નાખી OK કરો';
+      bar.parentNode.insertBefore(guide, bar.nextSibling);
+    }
+
     document.getElementById('shareStudioLinkBtn').onclick = function () {
       var url = window.location.origin;
       var msg = 'GENT & CO Men\'s Grooming Studio - Online Seat Book Karo: ' + url;
