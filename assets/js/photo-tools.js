@@ -1,57 +1,7 @@
 (function () {
-  var uploadedPhotoData = '';
-
-  function getServiceKeys(name) {
-    var n = String(name || '').toLowerCase();
-    if (n.indexOf('colour') !== -1 || n.indexOf('color') !== -1 || n.indexOf('કલર') !== -1) return ['colour', 'color'];
-    if (n.indexOf('hair') !== -1 || n.indexOf('હેરકટ') !== -1) return ['haircut', 'hair'];
-    if (n.indexOf('beard') !== -1 || n.indexOf('trim') !== -1 || n.indexOf('દાઢી') !== -1) return ['beard', 'trim'];
-    if (n.indexOf('facial') !== -1 || n.indexOf('clean') !== -1 || n.indexOf('ફેશિયલ') !== -1) return ['facial', 'face'];
-    return ['haircut'];
-  }
-
-  function compressImage(file, cb) {
-    var reader = new FileReader();
-    reader.onload = function (e) {
-      var img = new Image();
-      img.onload = function () {
-        var c = document.createElement('canvas');
-        var sc = Math.min(1, 340 / img.width);
-        c.width = Math.round(img.width * sc);
-        c.height = Math.round(img.height * sc);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        cb(c.toDataURL('image/jpeg', 0.65));
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  }
-
   setInterval(function () {
-    var step3 = document.getElementById('vStep3');
-    var vName = document.getElementById('vName');
-    if (step3 && vName && !document.getElementById('vPhotoWrap')) {
-      var wrap = document.createElement('div');
-      wrap.id = 'vPhotoWrap';
-      wrap.style.cssText = 'margin-bottom:10px;text-align:center;';
-      wrap.innerHTML =
-        '<label for="vPhotoInp" style="display:block;background:#FFF;border:2px dashed #8C6D3F;border-radius:12px;padding:10px;cursor:pointer;font-size:14px;font-weight:900;color:#1F130C;">📸 હેરસ્ટાઇલનો ફોટો મોકલો (Optional)</label>' +
-        '<input id="vPhotoInp" type="file" accept="image/*" style="display:none;" />' +
-        '<div id="vPhotoPrev" style="margin-top:8px;display:none;"></div>';
-      vName.parentNode.insertBefore(wrap, vName.nextSibling);
-
-      document.getElementById('vPhotoInp').onchange = function (ev) {
-        var f = ev.target.files && ev.target.files[0];
-        if (!f) return;
-        var prev = document.getElementById('vPhotoPrev');
-        prev.style.display = 'block';
-        prev.innerHTML = '<span style="font-size:12px;font-weight:800;">⏳ ફોટો તૈયાર થઈ રહ્યો છે...</span>';
-        compressImage(f, function (b64) {
-          uploadedPhotoData = b64;
-          prev.innerHTML = '<img src="' + b64 + '" style="width:90px;height:90px;object-fit:cover;border-radius:10px;border:2px solid #10B981;" /><div style="font-size:12px;font-weight:800;color:#065F46;">✅ ફોટો જોડાઈ ગયો!</div>';
-        });
-      };
-    }
+    var dup = document.getElementById('vPhotoWrap');
+    if (dup) dup.remove();
 
     if (window.location.pathname.indexOf('admin') === -1 || !window.supabaseClient) return;
     document.querySelectorAll('button').forEach(function (delBtn) {
@@ -104,4 +54,3 @@
     });
   }, 500);
 })();
-          
