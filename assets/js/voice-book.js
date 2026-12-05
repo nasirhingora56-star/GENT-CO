@@ -1,6 +1,7 @@
 (function () {
   var activeVoiceSvc = null;
   var activeVoiceSlot = '';
+  var voicePhotoB64 = '';
   var cachedBlocks = null;
   var lastBlockFetch = 0;
 
@@ -45,9 +46,7 @@
   }
 
   function getInstantServiceVisual(name, imgUrl) {
-    if (imgUrl) {
-      return '<img src="' + imgUrl + '" style="width:72px;height:72px;object-fit:cover;border-radius:12px;border:2px solid #C5A059;display:inline-block;" />';
-    }
+    if (imgUrl) return '<img src="' + imgUrl + '" style="width:72px;height:72px;object-fit:cover;border-radius:12px;border:2px solid #C5A059;display:inline-block;" />';
     var n = String(name || '').toLowerCase();
     var emoji = '✂️', bg = '#2B1B12';
     if (n.indexOf('beard') !== -1 || n.indexOf('દાઢી') !== -1) { emoji = '🧔'; bg = '#3E2723'; }
@@ -68,6 +67,16 @@
         '.gent-run-border { position: relative !important; isolation: isolate; }' +
         '.gent-run-border::before { content: ""; position: absolute; inset: -2px; border-radius: inherit; padding: 2px; background: conic-gradient(from var(--gent-rot), transparent 0deg, transparent 245deg, #C5A059 295deg, #FFF8DC 335deg, transparent 360deg); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: gentLineRotate 2.2s linear infinite; pointer-events: none; z-index: 2; }';
       document.head.appendChild(st);
+    }
+
+    // Agar ?tv=1 URL mein ho to seedha LIVE TV button click kar de
+    if (window.location.search.indexOf('tv=1') !== -1 && !window.__gentTvOpened) {
+      document.querySelectorAll('button, a').forEach(function (el) {
+        if (!window.__gentTvOpened && (el.textContent || '').trim().toUpperCase() === 'LIVE TV') {
+          window.__gentTvOpened = true;
+          el.click();
+        }
+      });
     }
 
     document.querySelectorAll('button, a').forEach(function (el) {
@@ -206,8 +215,26 @@
     if (m) m.remove();
   }
 
+  function compressVoicePhoto(file, cb) {
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      var img = new Image();
+      img.onload = function () {
+        var c = document.createElement('canvas');
+        var sc = Math.min(1, 340 / img.width);
+        c.width = Math.round(img.width * sc);
+        c.height = Math.round(img.height * sc);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        cb(c.toDataURL('image/jpeg', 0.65));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
   async function openVoiceModal() {
     closeVoiceModal();
+    voicePhotoB64 = '';
     var today = getTodayISO();
     var rows = await getBlockedRows();
     var closedTodayReason = isFullDayClosed(today, rows);
@@ -232,7 +259,10 @@
           '<div id="vStep3">' +
             '<div style="font-weight:900;font-size:14px;margin-bottom:8px;">3️⃣ તમારો મોબાઈલ નંબર લખો</div>' +
             '<input id="vPhone" type="tel" maxlength="10" placeholder="10 અંકનો મોબાઈલ નંબર" style="width:100%;padding:12px;border-radius:10px;border:2px solid #8C6D3F;font-size:16px;font-weight:800;margin-bottom:8px;box-sizing:border-box;" />' +
-            '<input id="vName" type="text" placeholder="તમારું નામ (લખવું જરૂરી નથી)" style="width:100%;padding:12px;border-radius:10px;border:1px solid #C5A059;font-size:15px;margin-bottom:12px;box-sizing:border-box;" />' +
+            '<input id="vName" type="text" placeholder="તમારું નામ (લખવું જરૂરી નથી)" style="width:100%;padding:12px;border-radius:10px;border:1px solid #C5A059;font-size:15px;margin-bottom:8px;box-sizing:border-box;" />' +
+            '<label for="vDirectPhoto" style="display:block;background:#FFF;border:2px dashed #8C6D3F;border-radius:10px;padding:10px;text-align:center;font-weight:900;font-size:13px;cursor:pointer;margin-bottom:8px;">📸 હેરસ્ટાઇલનો ફોટો અપલોડ કરો (Optional)</label>' +
+            '<input id="vDirectPhoto" type="file" accept="image/*" style="display:none;" />' +
+            '<div id="vDirectPrev" style="text-align:center;margin-bottom:10px;display:none;"></div>' +
             '<button type="button" id="vConfirmBtn" style="width:100%;background:#10B981;color:#052E16;border:none;padding:14px;border-radius:12px;font-size:16px;font-weight:900;cursor:pointer;">✅ બુકિંગ કન્ફર્મ કરો</button>' +
           '</div>' +
         '</div>' +
@@ -241,6 +271,18 @@
 
     document.getElementById('vCloseBtn').onclick = closeVoiceModal;
     modal.onclick = function (e) { if (e.target === modal) closeVoiceModal(); };
+
+    document.getElementById('vDirectPhoto').onchange = function (ev) {
+      var f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      var prev = document.getElementById('vDirectPrev');
+      prev.style.display = 'block';
+      prev.innerHTML = '<span style="font-size:12px;font-weight:800;">⏳ ફોટો અપલોડ થઈ રહ્યો છે...</span>';
+      compressVoicePhoto(f, function (b64) {
+        voicePhotoB64 = b64;
+        prev.innerHTML = '<img src="' + b64 + '" style="width:88px;height:88px;object-fit:cover;border-radius:10px;border:2px solid #10B981;" /><div style="font-size:12px;font-weight:900;color:#065F46;">✅ ફોટો અપલોડ થઈ ગયો!</div>';
+      });
+    };
 
     var introTxt = closedTodayReason
       ? 'આજે સ્ટુડિયો બંધ છે. કૃપા કરીને બીજી તારીખે બુકિંગ કરો. આભાર!'
@@ -300,7 +342,14 @@
       this.textContent = '⏳ બુક થઈ રહ્યું છે...';
       var mins = parseSlotToMins(activeVoiceSlot);
       var isoStart = today + 'T' + String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0') + ':00+05:30';
-      var ins = await window.supabaseClient.from('appointments').insert([{ customer_name: nm, customer_phone: ph, service_id: activeVoiceSvc.id, service_name: activeVoiceSvc.name, total_price: activeVoiceSvc.price, start_time: isoStart, status: 'confirmed' }]);
+      var rowPayload = { customer_name: nm, customer_phone: ph, service_id: activeVoiceSvc.id, service_name: activeVoiceSvc.name, total_price: activeVoiceSvc.price, start_time: isoStart, status: 'confirmed' };
+      if (voicePhotoB64) rowPayload.notes = 'STYLE_PHOTO:' + voicePhotoB64;
+
+      var ins = await window.supabaseClient.from('appointments').insert([rowPayload]);
+      if (ins.error && voicePhotoB64) {
+        delete rowPayload.notes;
+        ins = await window.supabaseClient.from('appointments').insert([rowPayload]);
+      }
 
       if (ins.error) { alert('Booking Blocked: ' + ins.error.message); this.textContent = '✅ બુકિંગ કન્ફર્મ કરો'; }
       else { closeVoiceModal(); alert('✅ બુકિંગ કન્ફર્મ થઈ ગયું છે!'); }
