@@ -46,14 +46,15 @@
   }
 
   function getInstantServiceVisual(name, imgUrl) {
-    if (imgUrl) return '<img src="' + imgUrl + '" style="width:72px;height:72px;object-fit:cover;border-radius:12px;border:2px solid #C5A059;display:inline-block;" />';
+    if (imgUrl) return '<img src="' + imgUrl + '" style="width:76px;height:76px;object-fit:cover;border-radius:12px;border:2px solid #C5A059;display:inline-block;" />';
     var n = String(name || '').toLowerCase();
-    var emoji = '✂️', bg = '#2B1B12';
-    if (n.indexOf('beard') !== -1 || n.indexOf('દાઢી') !== -1) { emoji = '🧔'; bg = '#3E2723'; }
-    else if (n.indexOf('shave') !== -1 || n.indexOf('clean') !== -1 || n.indexOf('શેવ') !== -1) { emoji = '🪒'; bg = '#1E293B'; }
-    else if (n.indexOf('facial') !== -1 || n.indexOf('ફેશિયલ') !== -1) { emoji = '🧖‍♂️'; bg = '#064E3B'; }
-    else if (n.indexOf('colour') !== -1 || n.indexOf('color') !== -1 || n.indexOf('કલર') !== -1) { emoji = '🎨'; bg = '#4C1D95'; }
-    return '<div style="width:72px;height:72px;margin:0 auto;border-radius:14px;background:' + bg + ';border:2px solid #C5A059;display:flex;align-items:center;justify-content:center;font-size:34px;">' + emoji + '</div>';
+    var src = 'assets/haircut.jpg';
+    if (n.indexOf('combo') !== -1 || n.indexOf('package') !== -1 || n.indexOf('groom') !== -1 || n.indexOf('wedding') !== -1 || (n.indexOf('haircut') !== -1 && n.indexOf('beard') !== -1)) src = 'assets/combo.jpg';
+    else if (n.indexOf('shave') !== -1 || n.indexOf('clean') !== -1 || n.indexOf('શેવ') !== -1) src = 'assets/beard.jpg';
+    else if (n.indexOf('beard') !== -1 || n.indexOf('trim') !== -1 || n.indexOf('દાઢી') !== -1) src = 'assets/beard.jpg';
+    else if (n.indexOf('facial') !== -1 || n.indexOf('ફેશિયલ') !== -1) src = 'assets/facial.jpg';
+    else if (n.indexOf('colour') !== -1 || n.indexOf('color') !== -1 || n.indexOf('કલર') !== -1) src = 'assets/colour.jpg';
+    return '<img src="' + src + '" onerror="this.src=\'assets/haircut.jpg\'" style="width:76px;height:76px;object-fit:cover;border-radius:12px;border:2px solid #C5A059;display:inline-block;" />';
   }
 
   function styleAndCenterHeroButtons() {
@@ -69,7 +70,6 @@
       document.head.appendChild(st);
     }
 
-    // Agar ?tv=1 URL mein ho to seedha LIVE TV button click kar de
     if (window.location.search.indexOf('tv=1') !== -1 && !window.__gentTvOpened) {
       document.querySelectorAll('button, a').forEach(function (el) {
         if (!window.__gentTvOpened && (el.textContent || '').trim().toUpperCase() === 'LIVE TV') {
@@ -252,7 +252,7 @@
           '</div>' +
         '</div>' +
         '<div style="padding:14px;">' +
-          '<div style="font-weight:900;font-size:14px;margin-bottom:8px;">1️⃣ શું કરાવવું છે? (કાર્ડ દબાવો)</div>' +
+          '<div style="font-weight:900;font-size:14px;margin-bottom:8px;">1️⃣ શું કરાવવું છે? (ફોટો દબાવો)</div>' +
           '<div id="vSvcGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">Loading...</div>' +
           '<div style="font-weight:900;font-size:14px;margin-bottom:8px;">2️⃣ આજનો ખાલી સમય દબાવો</div>' +
           '<div id="vSlotGrid" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px;"></div>' +
