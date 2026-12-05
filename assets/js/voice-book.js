@@ -10,8 +10,7 @@
 
   function speakGuj(txt) {
     try {
-      if (!('speechSynthesis' in window)) return;
-      if (!document.getElementById('voiceBookModal')) return;
+      if (!('speechSynthesis' in window) || !document.getElementById('voiceBookModal')) return;
       window.speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(txt);
       u.lang = 'gu-IN';
@@ -45,15 +44,17 @@
     return h * 60 + min;
   }
 
-  function getInstantServiceImgHTML(name) {
+  function getInstantServiceVisual(name, imgUrl) {
+    if (imgUrl) {
+      return '<img src="' + imgUrl + '" style="width:72px;height:72px;object-fit:cover;border-radius:12px;border:2px solid #C5A059;display:inline-block;" />';
+    }
     var n = String(name || '').toLowerCase();
-    var p = 'assets/haircut.jpg', b = ['assets/img/haircut.jpg', 'assets/haircut.png'];
-    if (n.indexOf('facial') !== -1 || n.indexOf('ફેશિયલ') !== -1) { p = 'assets/facial.jpg'; b = ['assets/img/facial.jpg', 'assets/facial.png']; }
-    else if (n.indexOf('colour') !== -1 || n.indexOf('color') !== -1 || n.indexOf('કલર') !== -1) { p = 'assets/colour.jpg'; b = ['assets/img/colour.jpg', 'assets/color.jpg']; }
-    else if (n.indexOf('shave') !== -1 || n.indexOf('clean') !== -1 || n.indexOf('શેવ') !== -1) { p = 'assets/shave.jpg'; b = ['assets/beard.jpg', 'assets/img/beard.jpg']; }
-    else if (n.indexOf('beard') !== -1 || n.indexOf('trim') !== -1 || n.indexOf('દાઢી') !== -1) { p = 'assets/beard.jpg'; b = ['assets/img/beard.jpg', 'assets/beard.png']; }
-    var chain = b.join(',');
-    return '<img src="' + p + '" data-bkp="' + chain + '" data-idx="0" onerror="var l=this.getAttribute(\'data-bkp\').split(\',\'),i=Number(this.getAttribute(\'data-idx\'));if(i<l.length){this.setAttribute(\'data-idx\',i+1);this.src=l[i];}else{this.outerHTML=\'<div style=font-size:30px;line-height:74px;>✂️</div>\';}" style="width:74px;height:74px;object-fit:cover;border-radius:12px;border:2px solid #C5A059;display:inline-block;" />';
+    var emoji = '✂️', bg = '#2B1B12';
+    if (n.indexOf('beard') !== -1 || n.indexOf('દાઢી') !== -1) { emoji = '🧔'; bg = '#3E2723'; }
+    else if (n.indexOf('shave') !== -1 || n.indexOf('clean') !== -1 || n.indexOf('શેવ') !== -1) { emoji = '🪒'; bg = '#1E293B'; }
+    else if (n.indexOf('facial') !== -1 || n.indexOf('ફેશિયલ') !== -1) { emoji = '🧖‍♂️'; bg = '#064E3B'; }
+    else if (n.indexOf('colour') !== -1 || n.indexOf('color') !== -1 || n.indexOf('કલર') !== -1) { emoji = '🎨'; bg = '#4C1D95'; }
+    return '<div style="width:72px;height:72px;margin:0 auto;border-radius:14px;background:' + bg + ';border:2px solid #C5A059;display:flex;align-items:center;justify-content:center;font-size:34px;">' + emoji + '</div>';
   }
 
   function styleAndCenterHeroButtons() {
@@ -106,6 +107,18 @@
     if (p.length !== 3) return '';
     var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
     return days[dt.getDay()] === m[1].toLowerCase() ? (m[1] + ' Weekly Holiday') : '';
+  }
+
+  function isFullDayClosed(isoDate, rows) {
+    var hol = isWeeklyHolidayDate(isoDate);
+    if (hol) return hol;
+    var hit = (rows || []).find(function (b) {
+      var bd = normDateStr(b.date || b.block_date || b.slot_date || b.day);
+      if (bd !== isoDate) return false;
+      var tp = String(b.type || b.block_type || b.time || '').toLowerCase();
+      return tp.indexOf('full') !== -1 || (!b.start_time && !b.start && !b.from_time);
+    });
+    return hit ? (hit.reason || 'Studio Closed') : '';
   }
 
   function applyBlockToContainer(container, targetDate, rows, anchorEl) {
@@ -195,6 +208,10 @@
 
   async function openVoiceModal() {
     closeVoiceModal();
+    var today = getTodayISO();
+    var rows = await getBlockedRows();
+    var closedTodayReason = isFullDayClosed(today, rows);
+
     var modal = document.createElement('div');
     modal.id = 'voiceBookModal';
     modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto;';
@@ -208,7 +225,7 @@
           '</div>' +
         '</div>' +
         '<div style="padding:14px;">' +
-          '<div style="font-weight:900;font-size:14px;margin-bottom:8px;">1️⃣ શું કરાવવું છે? (ફોટો દબાવો)</div>' +
+          '<div style="font-weight:900;font-size:14px;margin-bottom:8px;">1️⃣ શું કરાવવું છે? (કાર્ડ દબાવો)</div>' +
           '<div id="vSvcGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">Loading...</div>' +
           '<div style="font-weight:900;font-size:14px;margin-bottom:8px;">2️⃣ આજનો ખાલી સમય દબાવો</div>' +
           '<div id="vSlotGrid" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px;"></div>' +
@@ -225,7 +242,9 @@
     document.getElementById('vCloseBtn').onclick = closeVoiceModal;
     modal.onclick = function (e) { if (e.target === modal) closeVoiceModal(); };
 
-    var introTxt = 'નમસ્તે! પહેલા તમારે શું કરાવવું છે તે ફોટો દબાવો, પછી નીચે સમય દબાવો અને મોબાઈલ નંબર લખીને લીલું બટન દબાવો.';
+    var introTxt = closedTodayReason
+      ? 'આજે સ્ટુડિયો બંધ છે. કૃપા કરીને બીજી તારીખે બુકિંગ કરો. આભાર!'
+      : 'પહેલા તમારે શું કરાવવું છે તે દબાવો, પછી નીચે સમય દબાવો અને મોબાઈલ નંબર લખીને લીલું બટન દબાવો.';
     speakGuj(introTxt);
     document.getElementById('vReplayBtn').onclick = function () { speakGuj(introTxt); };
 
@@ -234,14 +253,16 @@
       var r = await window.supabaseClient.from('services').select('*');
       var list = (r.data || []).filter(function (s) { return s.is_active !== false; });
       svcGrid.innerHTML = list.map(function (s, idx) {
+        var dbImg = s.image_url || s.photo_url || s.img || '';
         return '<div class="vSvcCard" data-idx="' + idx + '" style="background:#FFF;border:2px solid #D6C7B2;border-radius:12px;padding:12px;text-align:center;cursor:pointer;">' +
-          '<div style="margin-bottom:6px;">' + getInstantServiceImgHTML(s.name) + '</div>' +
+          '<div style="margin-bottom:6px;">' + getInstantServiceVisual(s.name, dbImg) + '</div>' +
           '<div style="font-weight:900;font-size:13px;">' + s.name + '</div>' +
           '<div style="font-weight:800;font-size:13px;color:#8C6D3F;">₹' + s.price + '</div></div>';
       }).join('');
 
       svcGrid.querySelectorAll('.vSvcCard').forEach(function (card) {
         card.onclick = function () {
+          if (closedTodayReason) { speakGuj('આજે સ્ટુડિયો બંધ છે. કૃપા કરીને બીજી તારીખે બુકિંગ કરો.'); return; }
           svcGrid.querySelectorAll('.vSvcCard').forEach(function (c) { c.style.background = '#FFF'; c.style.borderColor = '#D6C7B2'; });
           card.style.background = '#FEF3C7'; card.style.borderColor = '#1F130C';
           activeVoiceSvc = list[Number(card.getAttribute('data-idx'))];
@@ -256,8 +277,11 @@
       return '<button type="button" class="vSlotBtn" data-sl="' + sl + '" style="background:#FFF;border:2px solid #D6C7B2;border-radius:10px;padding:10px 6px;font-weight:900;font-size:12px;cursor:pointer;">🕒 ' + sl + '</button>';
     }).join('');
 
+    applyBlockToContainer(modal, today, rows, slotGrid);
+
     slotGrid.querySelectorAll('.vSlotBtn').forEach(function (b) {
       b.onclick = function () {
+        if (b.disabled) return;
         slotGrid.querySelectorAll('.vSlotBtn').forEach(function (x) { x.style.background = '#FFF'; x.style.color = '#1F130C'; });
         b.style.background = '#1F130C'; b.style.color = '#E8CFA0';
         activeVoiceSlot = b.getAttribute('data-sl');
@@ -266,6 +290,7 @@
     });
 
     document.getElementById('vConfirmBtn').onclick = async function () {
+      if (closedTodayReason) { speakGuj('આજે સ્ટુડિયો બંધ છે.'); return; }
       var ph = (document.getElementById('vPhone').value || '').replace(/\D/g, '');
       var nm = (document.getElementById('vName').value || '').trim() || 'Guest';
       if (!activeVoiceSvc) { speakGuj('કૃપા કરીને પહેલા સર્વિસ પસંદ કરો'); return; }
@@ -273,7 +298,7 @@
       if (ph.length !== 10) { speakGuj('કૃપા કરીને 10 અંકનો મોબાઈલ નંબર લખો'); return; }
 
       this.textContent = '⏳ બુક થઈ રહ્યું છે...';
-      var today = getTodayISO(), mins = parseSlotToMins(activeVoiceSlot);
+      var mins = parseSlotToMins(activeVoiceSlot);
       var isoStart = today + 'T' + String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0') + ':00+05:30';
       var ins = await window.supabaseClient.from('appointments').insert([{ customer_name: nm, customer_phone: ph, service_id: activeVoiceSvc.id, service_name: activeVoiceSvc.name, total_price: activeVoiceSvc.price, start_time: isoStart, status: 'confirmed' }]);
 
@@ -295,4 +320,3 @@
     });
   }, 450);
 })();
-      
