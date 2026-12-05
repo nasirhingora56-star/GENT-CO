@@ -48,6 +48,16 @@
     return h * 60 + min;
   }
 
+  function getServiceBlockMins(svc) {
+    if (!svc) return 15;
+    if (Number(svc.duration) > 0) return Number(svc.duration);
+    var n = String(svc.name || '').toLowerCase();
+    if (n.indexOf('shave') !== -1 || n.indexOf('શેવ') !== -1) return 15;
+    if (n.indexOf('beard') !== -1 || n.indexOf('trim') !== -1 || n.indexOf('દાઢી') !== -1) return 15;
+    if (n.indexOf('haircut') !== -1) return 30;
+    return 30;
+  }
+
   function getInstantServiceVisual(name, imgUrl) {
     if (imgUrl) return '<img src="' + imgUrl + '" style="width:76px;height:76px;object-fit:cover;border-radius:12px;border:2px solid #C5A059;display:inline-block;" />';
     var n = String(name || '').toLowerCase();
@@ -136,21 +146,30 @@
     return [];
   }
 
-  async function getBookedMinsToday() {
-    var booked = {};
-    if (!window.supabaseClient) return booked;
+  // Only block exact minutes occupied by active bookings (leave all other slots available)
+  async function getBookedRangesToday() {
+    var ranges = [];
+    if (!window.supabaseClient) return ranges;
     var iso = getTodayISO();
     var r = await window.supabaseClient.from('appointments').select('*');
     (r.data || []).forEach(function (a) {
       var st = String(a.status || '').toLowerCase();
       if (st === 'cancelled' || st === 'completed') return;
-      var ad = String(a.date || a.appointment_date || a.booking_date || a.start_time || '').slice(0, 10);
-      if (ad === iso) {
-        var m = parseSlotToMins(a.start_time || a.time || a.slot_time);
-        if (m >= 0) booked[m] = true;
-      }
+      var ad = String(a.date || a.appointment_date || a.booking_date || '').slice(0, 10);
+      if (ad !== iso) return;
+      var startM = parseSlotToMins(a.start_time || a.time || a.slot_time);
+      if (startM < 0) return;
+      var durM = getServiceBlockMins({ name: a.service_name, duration: a.duration });
+      ranges.push([startM, startM + durM]);
     });
-    return booked;
+    return ranges;
+  }
+
+  function isSlotOccupied(slotMins, ranges) {
+    for (var i = 0; i < ranges.length; i++) {
+      if (slotMins >= ranges[i][0] && slotMins < ranges[i][1]) return true;
+    }
+    return false;
   }
 
   function isWeeklyHolidayDate(isoDate) {
@@ -277,7 +296,6 @@
     reader.readAsDataURL(file);
   }
 
-  // Pure TIME format ("17:00:00") for PostgreSQL time column
   async function insertVoiceBookingSafe(info) {
     var sample = await window.supabaseClient.from('appointments').select('*').limit(1);
     var cols = (sample.data && sample.data.length) ? Object.keys(sample.data[0]) : [];
@@ -293,24 +311,12 @@
     if (cols.indexOf('end_time') !== -1) row.end_time = info.endTime24;
     if (cols.indexOf('date') !== -1) row.date = info.isoDate;
     if (cols.indexOf('appointment_date') !== -1) row.appointment_date = info.isoDate;
-    if (cols.indexOf('booking_date') !== -1) row.booking_date = info.isoDate;
     if (cols.indexOf('time') !== -1) row.time = info.slotStr;
     if (cols.indexOf('slot_time') !== -1) row.slot_time = info.slotStr;
     if (!cols.length || cols.indexOf('status') !== -1) row.status = 'confirmed';
     if (info.photo && cols.indexOf('notes') !== -1) row.notes = 'STYLE_PHOTO:' + info.photo;
 
-    var res = await window.supabaseClient.from('appointments').insert([row]);
-    if (res.error) {
-      res = await window.supabaseClient.from('appointments').insert([{
-        customer_name: info.name,
-        customer_phone: info.phone,
-        service_name: info.serviceName,
-        date: info.isoDate,
-        start_time: info.pureTime24,
-        status: 'confirmed'
-      }]);
-    }
-    return res;
+    return await window.supabaseClient.from('appointments').insert([row]);
   }
 
   async function openVoiceModal() {
@@ -320,7 +326,7 @@
     await syncWeeklyHolidayFromDB();
     var today = getTodayISO();
     var rows = await getBlockedRows();
-    var bookedToday = await getBookedMinsToday();
+    var bookedRanges = await getBookedRangesToday();
     var closedTodayReason = isFullDayClosed(today, rows);
 
     var modal = document.createElement('div');
@@ -404,8 +410,9 @@
 
     slotGrid.innerHTML = slots.map(function (sl) {
       var m = parseSlotToMins(sl);
-      var isPastOrBooked = (m < nowMins - 5) || bookedToday[m];
-      if (isPastOrBooked) {
+      var isPast = m < nowMins;
+      var isBooked = isSlotOccupied(m, bookedRanges);
+      if (isPast || isBooked) {
         return '<button type="button" disabled style="background:#E5E7EB;color:#9CA3AF;border:1px solid #D1D5DB;border-radius:10px;padding:10px 6px;font-weight:800;font-size:12px;text-decoration:line-through;opacity:0.55;cursor:not-allowed;">' + sl + '</button>';
       }
       return '<button type="button" class="vSlotBtn" data-sl="' + sl + '" style="background:#FFF;border:2px solid #D6C7B2;border-radius:10px;padding:10px 6px;font-weight:900;font-size:12px;cursor:pointer;">🕒 ' + sl + '</button>';
@@ -434,7 +441,7 @@
       this.textContent = '⏳ બુક થઈ રહ્યું છે...';
       var mins = parseSlotToMins(activeVoiceSlot);
       var pureTime24 = String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0') + ':00';
-      var endMins = mins + (Number(activeVoiceSvc.duration) || 30);
+      var endMins = mins + getServiceBlockMins(activeVoiceSvc);
       var endTime24 = String(Math.floor(endMins / 60) % 24).padStart(2, '0') + ':' + String(endMins % 60).padStart(2, '0') + ':00';
 
       var ins = await insertVoiceBookingSafe({
