@@ -4,6 +4,8 @@
   var voicePhotoB64 = '';
   var cachedBlocks = null;
   var lastBlockFetch = 0;
+  var dynamicWeeklyOff = '';
+  var lastSettingsFetch = 0;
 
   function stopGujVoice() {
     try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
@@ -57,6 +59,25 @@
     return '<img src="' + src + '" onerror="this.src=\'assets/haircut.jpg\'" style="width:76px;height:76px;object-fit:cover;border-radius:12px;border:2px solid #C5A059;display:inline-block;" />';
   }
 
+  async function syncWeeklyHolidayFromDB() {
+    if (!window.supabaseClient) return;
+    var now = Date.now();
+    if (now - lastSettingsFetch < 4000) return;
+    lastSettingsFetch = now;
+    var days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    var tables = ['studio_settings', 'settings', 'business_settings'];
+    for (var i = 0; i < tables.length; i++) {
+      var res = await window.supabaseClient.from(tables[i]).select('*');
+      if (!res.error && res.data && res.data.length) {
+        var row = res.data[0];
+        var raw = String(row.weekly_holiday || row.holiday_day || row.weekly_off || row.off_day || row.closed_day || JSON.stringify(row));
+        var found = days.find(function (dy) { return raw.toLowerCase().indexOf(dy.toLowerCase()) !== -1; });
+        dynamicWeeklyOff = found || '';
+        return;
+      }
+    }
+  }
+
   function styleAndCenterHeroButtons() {
     if (window.location.pathname.indexOf('admin') !== -1) return;
     if (!document.getElementById('gentCleanBorderCSS')) {
@@ -99,7 +120,7 @@
   async function getBlockedRows() {
     if (!window.supabaseClient) return [];
     var now = Date.now();
-    if (cachedBlocks && now - lastBlockFetch < 6000) return cachedBlocks;
+    if (cachedBlocks && now - lastBlockFetch < 4000) return cachedBlocks;
     var tables = ['blocked_slots', 'slot_blocks', 'blocked_times', 'holidays'];
     for (var i = 0; i < tables.length; i++) {
       var res = await window.supabaseClient.from(tables[i]).select('*');
@@ -109,13 +130,17 @@
   }
 
   function isWeeklyHolidayDate(isoDate) {
-    var m = (document.body.textContent || '').match(/Weekly Holiday\s*(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)/i);
-    if (!m) return '';
-    var days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    var days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     var p = isoDate.split('-');
     if (p.length !== 3) return '';
     var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
-    return days[dt.getDay()] === m[1].toLowerCase() ? (m[1] + ' Weekly Holiday') : '';
+    var dayName = days[dt.getDay()];
+    if (dynamicWeeklyOff) {
+      return dayName.toLowerCase() === dynamicWeeklyOff.toLowerCase() ? (dynamicWeeklyOff + ' Weekly Holiday') : '';
+    }
+    var m = (document.body.textContent || '').match(/Weekly Holiday\s*(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)/i);
+    if (!m) return '';
+    return dayName.toLowerCase() === m[1].toLowerCase() ? (m[1] + ' Weekly Holiday') : '';
   }
 
   function isFullDayClosed(isoDate, rows) {
@@ -235,6 +260,7 @@
   async function openVoiceModal() {
     closeVoiceModal();
     voicePhotoB64 = '';
+    await syncWeeklyHolidayFromDB();
     var today = getTodayISO();
     var rows = await getBlockedRows();
     var closedTodayReason = isFullDayClosed(today, rows);
@@ -358,6 +384,7 @@
 
   setInterval(async function () {
     if (!document.getElementById('voiceBookModal')) stopGujVoice();
+    await syncWeeklyHolidayFromDB();
     buildTopActionBar();
     styleAndCenterHeroButtons();
     var rows = await getBlockedRows();
