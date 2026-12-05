@@ -43,7 +43,7 @@
     return h * 60 + min;
   }
 
-  // Instant Service Photo Resolver (0-second load, bina delay ke)
+  // Instant Service Photo Resolver (0-second load)
   function getInstantServiceImgHTML(name) {
     var n = String(name || '').toLowerCase();
     var primary = 'assets/haircut.jpg';
@@ -72,7 +72,7 @@
       'style="width:74px;height:74px;object-fit:cover;border-radius:12px;border:2px solid #C5A059;display:inline-block;" />';
   }
 
-  // Har Booking Button ke border par patli, sharp Golden Line slide karana
+  // Bina button ka background ya text chhupaye, sirf border par patli Golden Line slide karana
   function injectAllBookingBorderSlide() {
     if (window.location.pathname.indexOf('admin') !== -1) return;
     if (!document.getElementById('gentCleanBorderCSS')) {
@@ -82,40 +82,44 @@
         '@property --gent-rot { syntax: "<angle>"; initial-value: 0deg; inherits: false; }' +
         '@keyframes gentLineRotate { to { --gent-rot: 360deg; } }' +
         '.gent-run-border {' +
-          'border: 1.8px solid transparent !important;' +
-          'background-origin: border-box !important;' +
-          'background-clip: padding-box, border-box !important;' +
-          'animation: gentLineRotate 2.4s linear infinite !important;' +
-          'box-shadow: 0 0 8px rgba(197, 160, 89, 0.22) !important;' +
+          'position: relative !important;' +
+          'isolation: isolate;' +
+        '}' +
+        '.gent-run-border::before {' +
+          'content: "";' +
+          'position: absolute;' +
+          'inset: -2px;' +
+          'border-radius: inherit;' +
+          'padding: 2px;' +
+          'background: conic-gradient(from var(--gent-rot), transparent 0deg, transparent 245deg, #C5A059 295deg, #FFF8DC 335deg, transparent 360deg);' +
+          '-webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);' +
+          '-webkit-mask-composite: xor;' +
+          'mask-composite: exclude;' +
+          'animation: gentLineRotate 2.2s linear infinite;' +
+          'pointer-events: none;' +
+          'z-index: 2;' +
         '}';
       document.head.appendChild(st);
     }
 
     document.querySelectorAll('button, a').forEach(function (el) {
-      if (el.disabled || el.classList.contains('gent-run-border')) return;
+      if (el.classList.contains('gent-run-border')) return;
       var t = (el.textContent || '').trim().toUpperCase();
-      var isGoldBtn =
+      var isBookingBtn =
         t === 'RESERVE YOUR CHAIR' ||
-        t.indexOf('સાંભળીને બુક') !== -1 ||
-        t.indexOf('CONFIRM BOOKING') !== -1 ||
-        t.indexOf('બુકિંગ કન્ફર્મ') !== -1;
-
-      var isDarkBtn =
         t === 'EXPLORE MENU' ||
         t === 'MY BOOKING' ||
         t === 'BOOK' ||
         t === 'BOOK NOW' ||
         t === 'BOOK THIS' ||
+        t.indexOf('BOOK SELECTED') !== -1 ||
+        t.indexOf('CONFIRM BOOKING') !== -1 ||
+        t.indexOf('સાંભળીને બુક') !== -1 ||
+        t.indexOf('બુકિંગ કન્ફર્મ') !== -1 ||
         t.indexOf('બુક કરો') !== -1;
 
-      if (isGoldBtn) {
+      if (isBookingBtn) {
         el.classList.add('gent-run-border');
-        el.style.backgroundImage =
-          'linear-gradient(#C5A059, #C5A059), conic-gradient(from var(--gent-rot), transparent 0deg, transparent 250deg, #FFF8DC 315deg, #FFFFFF 345deg, transparent 360deg)';
-      } else if (isDarkBtn) {
-        el.classList.add('gent-run-border');
-        el.style.backgroundImage =
-          'linear-gradient(#24170E, #24170E), conic-gradient(from var(--gent-rot), #3E2C1E 0deg, #3E2C1E 240deg, #C5A059 300deg, #FFF3CD 345deg, #3E2C1E 360deg)';
       }
     });
   }
@@ -197,7 +201,7 @@
         var t = (btn.textContent || '').trim();
         if (/\d{1,2}:\d{2}/.test(t) || t.toUpperCase().indexOf('CONFIRM') !== -1 || t.indexOf('કન્ફર્મ') !== -1) {
           btn.disabled = true;
-          btn.style.opacity = '0.28';
+          btn.style.opacity = '0.35';
           btn.style.pointerEvents = 'none';
           btn.setAttribute('data-gent-locked', '1');
         }
@@ -214,7 +218,7 @@
         });
         if (isBlockedSlot) {
           btn.disabled = true;
-          btn.style.opacity = '0.28';
+          btn.style.opacity = '0.35';
           btn.style.textDecoration = 'line-through';
           btn.style.pointerEvents = 'none';
           btn.setAttribute('data-gent-locked', '1');
