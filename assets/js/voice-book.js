@@ -375,14 +375,32 @@
   } else {
     addSlidingHeroBorders();
   }
-      // Universal Blocked Slots Lock (Main Booking Modal + Voice Modal dono ke liye)
+  // 100% Working Blocked Slots Lock (Voice Modal + Main Select Dropdown Modal dono ke liye)
   var cachedBlocks = null;
   var lastBlockFetch = 0;
+
+  function getTodayISO() {
+    var d = new Date();
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  function normDateStr(val) {
+    var s = String(val || '').trim();
+    if (!s) return '';
+    var m1 = s.match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (m1) return m1[1] + '-' + m1[2] + '-' + m1[3];
+    var m2 = s.match(/(\d{2})[\/\-](\d{2})[\/\-](\d{4})/);
+    if (m2) return m2[3] + '-' + m2[2] + '-' + m2[1];
+    return '';
+  }
 
   async function getBlockedRows() {
     if (!window.supabaseClient) return [];
     var now = Date.now();
-    if (cachedBlocks && now - lastBlockFetch < 8000) return cachedBlocks;
+    if (cachedBlocks && now - lastBlockFetch < 6000) return cachedBlocks;
 
     var tables = ['blocked_slots', 'slot_blocks', 'blocked_times', 'holidays'];
     for (var i = 0; i < tables.length; i++) {
@@ -396,96 +414,100 @@
     return [];
   }
 
-  function normDateStr(val) {
-    var s = String(val || '').trim();
-    if (!s) return '';
-    // YYYY-MM-DD
-    var m1 = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (m1) return m1[1] + '-' + m1[2] + '-' + m1[3];
-    // DD/MM/YYYY or DD-MM-YYYY
-    var m2 = s.match(/^(\d{2})[\/\-](\d{2})[\/\-](\d{4})/);
-    if (m2) return m2[3] + '-' + m2[2] + '-' + m2[1];
-    return s.slice(0, 10);
-  }
-
   function parseSlotToMins(txt) {
-    var m = String(txt || '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+    var s = String(txt || '');
+    var m = s.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
     if (!m) return -1;
     var h = parseInt(m[1], 10);
     var min = parseInt(m[2], 10);
     var ap = (m[3] || '').toUpperCase();
     if (ap === 'PM' && h < 12) h += 12;
     if (ap === 'AM' && h === 12) h = 0;
+    if (!ap) {
+      // Gujarati slot labels: બપોરે / સાંજે 1:00 se 8:30 -> +12 hours
+      if ((s.indexOf('બપોરે') !== -1 || s.indexOf('સાંજે') !== -1) && h < 12) h += 12;
+    }
     return h * 60 + min;
+  }
+
+  function applyBlockToContainer(container, targetDate, rows, anchorEl) {
+    if (!container || !targetDate) return;
+    var dayBlocks = rows.filter(function (b) {
+      var bd = normDateStr(b.date || b.block_date || b.slot_date || b.day);
+      return bd === targetDate;
+    });
+
+    var oldBanner = container.querySelector('.gentBlockBanner');
+    if (!dayBlocks.length) {
+      if (oldBanner) oldBanner.remove();
+      return;
+    }
+
+    var isFullDay = dayBlocks.some(function (b) {
+      var tp = String(b.type || b.block_type || b.time || '').toLowerCase();
+      return tp.indexOf('full') !== -1 || (!b.start_time && !b.start && !b.from_time);
+    });
+
+    if (isFullDay) {
+      var reason = dayBlocks[0].reason || 'Off day';
+      if (!oldBanner && anchorEl && anchorEl.parentNode) {
+        var ban = document.createElement('div');
+        ban.className = 'gentBlockBanner';
+        ban.style.cssText = 'background:#FEE2E2;border:2px solid #DC2626;color:#991B1B;padding:12px;border-radius:12px;text-align:center;font-weight:900;font-size:13px;margin:10px 0;';
+        ban.innerHTML = '🚫 આ તારીખે સ્ટુડિયો બંધ છે (' + reason + ') • કૃપા કરીને બીજી તારીખ પસંદ કરો';
+        anchorEl.parentNode.insertBefore(ban, anchorEl);
+      }
+
+      container.querySelectorAll('button').forEach(function (btn) {
+        var t = (btn.textContent || '').trim();
+        if (/\d{1,2}:\d{2}/.test(t) || t.toUpperCase().indexOf('CONFIRM') !== -1 || t.indexOf('કન્ફર્મ') !== -1 || t.indexOf('બુક') !== -1) {
+          if (t.indexOf('સાંભળો') === -1 && t.indexOf('સાંભળીને') === -1) {
+            btn.disabled = true;
+            btn.style.opacity = '0.3';
+            btn.style.pointerEvents = 'none';
+          }
+        }
+      });
+    } else {
+      if (oldBanner) oldBanner.remove();
+      container.querySelectorAll('button').forEach(function (btn) {
+        var sMin = parseSlotToMins(btn.textContent);
+        if (sMin < 0) return;
+        var isBlockedSlot = dayBlocks.some(function (b) {
+          var st = parseSlotToMins(b.start_time || b.start || b.from_time);
+          var en = parseSlotToMins(b.end_time || b.end || b.to_time);
+          return st >= 0 && en > st && sMin >= st && sMin < en;
+        });
+        if (isBlockedSlot) {
+          btn.disabled = true;
+          btn.style.opacity = '0.3';
+          btn.style.textDecoration = 'line-through';
+          btn.style.pointerEvents = 'none';
+        }
+      });
+    }
   }
 
   async function enforceAllBlockedSlots() {
     var rows = await getBlockedRows();
     if (!rows.length) return;
 
-    // Page par jitne bhi date inputs hain (Main modal + Voice modal) sab check karo
-    document.querySelectorAll('input[type="date"]').forEach(function (dtInp) {
-      var selDate = normDateStr(dtInp.value);
-      if (!selDate) return;
+    // 1. Voice Booking Modal (hamesha Aaj ki date check karta hai)
+    var vGrid = document.getElementById('vSlotGrid');
+    if (vGrid) {
+      var vModal = vGrid.closest('div[id]') || vGrid.parentElement;
+      applyBlockToContainer(vModal, getTodayISO(), rows, vGrid);
+    }
 
-      var modal = dtInp.closest('div[id]') || dtInp.parentElement.parentElement;
-      if (!modal) return;
-
-      var dayBlocks = rows.filter(function (b) {
-        var bd = normDateStr(b.date || b.block_date || b.slot_date || b.day);
-        return bd === selDate;
-      });
-
-      var oldBanner = modal.querySelector('.gentBlockBanner');
-      if (!dayBlocks.length) {
-        if (oldBanner) oldBanner.remove();
-        return;
-      }
-
-      var isFullDay = dayBlocks.some(function (b) {
-        var tp = String(b.type || b.block_type || b.time || '').toLowerCase();
-        return tp.indexOf('full') !== -1 || (!b.start_time && !b.start && !b.from_time);
-      });
-
-      if (isFullDay) {
-        var reason = dayBlocks[0].reason || 'Off Day / Holiday';
-        if (!oldBanner) {
-          var ban = document.createElement('div');
-          ban.className = 'gentBlockBanner';
-          ban.style.cssText = 'background:#FEE2E2;border:2px solid #DC2626;color:#991B1B;padding:12px;border-radius:10px;text-align:center;font-weight:900;font-size:13px;margin:10px 0;';
-          ban.innerHTML = '🚫 આ તારીખે સ્ટુડિયો બંધ છે (' + reason + ') • કૃપા કરીને બીજી તારીખ પસંદ કરો';
-          dtInp.parentNode.insertBefore(ban, dtInp.nextSibling);
-        }
-
-        // Saare slot buttons aur Confirm button ko lock karna
-        modal.querySelectorAll('button').forEach(function (btn) {
-          var t = (btn.textContent || '').trim();
-          if (/\d{1,2}:\d{2}/.test(t) || t.toUpperCase().indexOf('CONFIRM') !== -1) {
-            btn.disabled = true;
-            btn.style.opacity = '0.3';
-            btn.style.pointerEvents = 'none';
-          }
-        });
-      } else {
-        if (oldBanner) oldBanner.remove();
-        modal.querySelectorAll('button').forEach(function (btn) {
-          var sMin = parseSlotToMins(btn.textContent);
-          if (sMin < 0) return;
-          var isBlockedSlot = dayBlocks.some(function (b) {
-            var st = parseSlotToMins(b.start_time || b.start || b.from_time);
-            var en = parseSlotToMins(b.end_time || b.end || b.to_time);
-            return st >= 0 && en > st && sMin >= st && sMin < en;
-          });
-          if (isBlockedSlot) {
-            btn.disabled = true;
-            btn.style.opacity = '0.3';
-            btn.style.textDecoration = 'line-through';
-            btn.style.pointerEvents = 'none';
-          }
-        });
-      }
+    // 2. Main Booking Modal (jisme <select> dropdown mein 05/12/2026 likha hai)
+    document.querySelectorAll('select, input[type="date"]').forEach(function (el) {
+      var dStr = normDateStr(el.value);
+      if (!dStr) return;
+      var modal = el.closest('div[id]') || el.parentElement.parentElement;
+      applyBlockToContainer(modal, dStr, rows, el.nextSibling || el);
     });
   }
 
-  setInterval(enforceAllBlockedSlots, 500);
+  setInterval(enforceAllBlockedSlots, 450);
+  
   })();
