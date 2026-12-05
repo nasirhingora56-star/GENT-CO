@@ -507,5 +507,33 @@
       applyBlockToContainer(modal, dStr, rows, el.nextSibling || el);
     });
   }
+  // Page par likhe Weekly Holiday (e.g. Saturday) ko bhi screen par lock karna
+  setInterval(function () {
+    var bodyTxt = document.body.textContent || '';
+    var m = bodyTxt.match(/Weekly Holiday\s*(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)/i);
+    if (!m) return;
+    var holDay = m[1].toLowerCase();
+    var days = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
 
+    function isHolidayDate(iso) {
+      var p = iso.split('-');
+      if (p.length !== 3) return false;
+      var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+      return days[dt.getDay()] === holDay;
+    }
+
+    var fakeRow = [{ date: getTodayISO(), type: 'Full Day', reason: m[1] + ' Weekly Holiday' }];
+    var vGrid = document.getElementById('vSlotGrid');
+    if (vGrid && isHolidayDate(getTodayISO())) {
+      applyBlockToContainer(vGrid.closest('div[id]') || vGrid.parentElement, getTodayISO(), fakeRow, vGrid);
+    }
+
+    document.querySelectorAll('select, input[type="date"]').forEach(function (el) {
+      var dStr = normDateStr(el.value);
+      if (dStr && isHolidayDate(dStr)) {
+        applyBlockToContainer(el.closest('div[id]') || el.parentElement.parentElement, dStr, fakeRow, el.nextSibling || el);
+      }
+    });
+  }, 500);
+  
   setInterval(enforceAllBlockedSlots, 450);
