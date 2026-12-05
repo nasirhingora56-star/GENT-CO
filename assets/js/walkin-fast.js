@@ -31,6 +31,27 @@
     return h * 60 + min;
   }
 
+  async function getLatestWeeklyOffFromDB() {
+    if (!window.supabaseClient) return '';
+    var days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    var tables = ['studio_settings', 'settings', 'business_settings'];
+    for (var t = 0; t < tables.length; t++) {
+      var sr = await window.supabaseClient.from(tables[t]).select('*');
+      if (!sr.error && sr.data && sr.data.length) {
+        var row = sr.data[sr.data.length - 1];
+        var val = row.weekly_holiday || row.holiday_day || row.weekly_off || row.off_day || row.closed_day || '';
+        if (!val) {
+          Object.keys(row).forEach(function (k) {
+            if (k.indexOf('holiday') !== -1 || k.indexOf('off') !== -1 || k.indexOf('closed') !== -1) val += ' ' + row[k];
+          });
+        }
+        var found = days.find(function (dy) { return String(val).toLowerCase().indexOf(dy.toLowerCase()) !== -1; });
+        return found || '';
+      }
+    }
+    return '';
+  }
+
   async function markDateClosedDB(iso, reason) {
     var offs = loadOffs(); offs[iso] = reason; saveOffs(offs);
     if (!window.supabaseClient) return;
@@ -81,20 +102,12 @@
     var blockedRanges = [];
     var bookedMins = {};
 
-    if (window.supabaseClient) {
-      var stTables = ['studio_settings', 'settings', 'business_settings'];
-      for (var t = 0; t < stTables.length; t++) {
-        var sr = await window.supabaseClient.from(stTables[t]).select('*');
-        if (!sr.error && sr.data && sr.data.length) {
-          var row = sr.data[0];
-          var raw = String(row.weekly_holiday || row.holiday_day || row.weekly_off || row.off_day || row.closed_day || JSON.stringify(row));
-          if (raw.toLowerCase().indexOf(dayName.toLowerCase()) !== -1) {
-            closedReason = dayName + ' Weekly Holiday';
-          }
-          break;
-        }
-      }
+    var weeklyOff = await getLatestWeeklyOffFromDB();
+    if (weeklyOff && dayName.toLowerCase() === weeklyOff.toLowerCase()) {
+      closedReason = weeklyOff + ' Weekly Holiday';
+    }
 
+    if (window.supabaseClient) {
       var blRes = await window.supabaseClient.from('blocked_slots').select('*');
       (blRes.data || []).forEach(function (b) {
         var bd = String(b.block_date || b.date || b.slot_date || '').slice(0, 10);
@@ -132,6 +145,24 @@
     });
 
     return { closedReason: closedReason, freeSlots: freeSlots };
+  }
+
+  async function insertAppointmentSmart(payloadBase, isoDate, slotStr) {
+    if (!window.supabaseClient) return { error: { message: 'Database not connected' } };
+    var sample = await window.supabaseClient.from('appointments').select('*').limit(1);
+    var cols = (sample.data && sample.data.length) ? Object.keys(sample.data[0]) : [];
+    var row = Object.assign({}, payloadBase);
+
+    if (cols.indexOf('date') !== -1) row.date = isoDate;
+    if (cols.indexOf('appointment_date') !== -1) row.appointment_date = isoDate;
+    if (cols.indexOf('time') !== -1) row.time = slotStr;
+    if (cols.indexOf('slot_time') !== -1) row.slot_time = slotStr;
+
+    var res = await window.supabaseClient.from('appointments').insert([row]);
+    if (res.error) {
+      res = await window.supabaseClient.from('appointments').insert([payloadBase]);
+    }
+    return res;
   }
 
   async function openWalkinModal() {
@@ -204,16 +235,20 @@
       if (ap === 'PM' && hh < 12) hh += 12;
       if (ap === 'AM' && hh === 12) hh = 0;
 
-      if (window.supabaseClient) {
-        await window.supabaseClient.from('appointments').insert([{
-          customer_name: nm,
-          customer_phone: ph || '0000000000',
-          service_id: s.id,
-          service_name: s.name,
-          total_price: Number(s.price) || 0,
-          start_time: isoDate + 'T' + String(hh).padStart(2, '0') + ':' + mm + ':00+05:30',
-          status: 'confirmed'
-        }]);
+      var ins = await insertAppointmentSmart({
+        customer_name: nm,
+        customer_phone: ph || '0000000000',
+        service_id: s.id,
+        service_name: s.name,
+        total_price: Number(s.price) || 0,
+        start_time: isoDate + 'T' + String(hh).padStart(2, '0') + ':' + mm + ':00+05:30',
+        status: 'confirmed'
+      }, isoDate, sl);
+
+      if (ins.error) {
+        alert('Walk-In Save Error: ' + ins.error.message);
+        this.textContent = '✅ ADD WALK-IN NOW';
+        return;
       }
 
       modal.remove();
