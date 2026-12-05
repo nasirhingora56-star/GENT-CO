@@ -43,46 +43,79 @@
     return h * 60 + min;
   }
 
-  // Hero Buttons (RESERVE YOUR CHAIR, EXPLORE MENU, MY BOOKING) par Golden Sliding Border Line
-  function injectHeroBorderSlide() {
+  // Instant Service Photo Resolver (0-second load, bina delay ke)
+  function getInstantServiceImgHTML(name) {
+    var n = String(name || '').toLowerCase();
+    var primary = 'assets/haircut.jpg';
+    var backups = ['assets/img/haircut.jpg', 'assets/haircut.png', 'assets/haircut.jpeg'];
+
+    if (n.indexOf('facial') !== -1 || n.indexOf('ફેશિયલ') !== -1) {
+      primary = 'assets/facial.jpg';
+      backups = ['assets/img/facial.jpg', 'assets/facial.png', 'assets/facial.jpeg', 'assets/face.jpg'];
+    } else if (n.indexOf('colour') !== -1 || n.indexOf('color') !== -1 || n.indexOf('કલર') !== -1) {
+      primary = 'assets/colour.jpg';
+      backups = ['assets/img/colour.jpg', 'assets/color.jpg', 'assets/colour.png', 'assets/color.png'];
+    } else if (n.indexOf('shave') !== -1 || n.indexOf('clean') !== -1 || n.indexOf('શેવ') !== -1) {
+      primary = 'assets/shave.jpg';
+      backups = ['assets/beard.jpg', 'assets/img/beard.jpg', 'assets/trim.jpg', 'assets/beard.png'];
+    } else if (n.indexOf('beard') !== -1 || n.indexOf('trim') !== -1 || n.indexOf('દાઢી') !== -1) {
+      primary = 'assets/beard.jpg';
+      backups = ['assets/img/beard.jpg', 'assets/trim.jpg', 'assets/beard.png', 'assets/beard.jpeg'];
+    } else if (n.indexOf('hair') !== -1 || n.indexOf('હેરકટ') !== -1) {
+      primary = 'assets/haircut.jpg';
+      backups = ['assets/img/haircut.jpg', 'assets/hair.jpg', 'assets/haircut.png', 'assets/haircut.jpeg'];
+    }
+
+    var chain = backups.map(function (b) { return "'" + b + "'"; }).join(',');
+    return '<img src="' + primary + '" data-bkp="' + chain + '" data-idx="0" ' +
+      'onerror="var list=this.getAttribute(\'data-bkp\').replace(/\'/g,\'\').split(\',\');var i=Number(this.getAttribute(\'data-idx\'));if(i<list.length){this.setAttribute(\'data-idx\',i+1);this.src=list[i];}else{this.outerHTML=\'<div style=font-size:30px;line-height:74px;>✂️</div>\';}" ' +
+      'style="width:74px;height:74px;object-fit:cover;border-radius:12px;border:2px solid #C5A059;display:inline-block;" />';
+  }
+
+  // Har Booking Button ke border par patli, sharp Golden Line slide karana
+  function injectAllBookingBorderSlide() {
     if (window.location.pathname.indexOf('admin') !== -1) return;
-    if (!document.getElementById('gentHeroSlideCSS')) {
+    if (!document.getElementById('gentCleanBorderCSS')) {
       var st = document.createElement('style');
-      st.id = 'gentHeroSlideCSS';
+      st.id = 'gentCleanBorderCSS';
       st.textContent =
-        '@property --gent-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }' +
-        '@keyframes gentBorderSpin { to { --gent-angle: 360deg; } }' +
-        '@keyframes gentShineSweep { 0% { left: -75%; } 60%, 100% { left: 130%; } }' +
-        '.gent-slide-border {' +
-          'position: relative !important;' +
-          'overflow: hidden !important;' +
-          'border: 2px solid transparent !important;' +
+        '@property --gent-rot { syntax: "<angle>"; initial-value: 0deg; inherits: false; }' +
+        '@keyframes gentLineRotate { to { --gent-rot: 360deg; } }' +
+        '.gent-run-border {' +
+          'border: 1.8px solid transparent !important;' +
           'background-origin: border-box !important;' +
           'background-clip: padding-box, border-box !important;' +
-          'animation: gentBorderSpin 2.6s linear infinite !important;' +
-        '}' +
-        '.gent-slide-border::after {' +
-          'content: "";' +
-          'position: absolute;' +
-          'top: 0; left: -75%;' +
-          'width: 50%; height: 100%;' +
-          'background: linear-gradient(120deg, transparent, rgba(255, 243, 205, 0.55), transparent);' +
-          'transform: skewX(-22deg);' +
-          'animation: gentShineSweep 2.8s ease-in-out infinite;' +
-          'pointer-events: none;' +
+          'animation: gentLineRotate 2.4s linear infinite !important;' +
+          'box-shadow: 0 0 8px rgba(197, 160, 89, 0.22) !important;' +
         '}';
       document.head.appendChild(st);
     }
 
     document.querySelectorAll('button, a').forEach(function (el) {
-      if (el.classList.contains('gent-slide-border')) return;
+      if (el.disabled || el.classList.contains('gent-run-border')) return;
       var t = (el.textContent || '').trim().toUpperCase();
-      if (t === 'RESERVE YOUR CHAIR') {
-        el.classList.add('gent-slide-border');
-        el.style.backgroundImage = 'linear-gradient(#C5A059, #C5A059), conic-gradient(from var(--gent-angle), #5C4535 0%, #FFF3CD 25%, #C5A059 50%, #FFF3CD 75%, #5C4535 100%)';
-      } else if (t === 'EXPLORE MENU' || t === 'MY BOOKING') {
-        el.classList.add('gent-slide-border');
-        el.style.backgroundImage = 'linear-gradient(#24170E, #24170E), conic-gradient(from var(--gent-angle), #3E2C1E 0%, #FDE68A 25%, #C5A059 50%, #FDE68A 75%, #3E2C1E 100%)';
+      var isGoldBtn =
+        t === 'RESERVE YOUR CHAIR' ||
+        t.indexOf('સાંભળીને બુક') !== -1 ||
+        t.indexOf('CONFIRM BOOKING') !== -1 ||
+        t.indexOf('બુકિંગ કન્ફર્મ') !== -1;
+
+      var isDarkBtn =
+        t === 'EXPLORE MENU' ||
+        t === 'MY BOOKING' ||
+        t === 'BOOK' ||
+        t === 'BOOK NOW' ||
+        t === 'BOOK THIS' ||
+        t.indexOf('બુક કરો') !== -1;
+
+      if (isGoldBtn) {
+        el.classList.add('gent-run-border');
+        el.style.backgroundImage =
+          'linear-gradient(#C5A059, #C5A059), conic-gradient(from var(--gent-rot), transparent 0deg, transparent 250deg, #FFF8DC 315deg, #FFFFFF 345deg, transparent 360deg)';
+      } else if (isDarkBtn) {
+        el.classList.add('gent-run-border');
+        el.style.backgroundImage =
+          'linear-gradient(#24170E, #24170E), conic-gradient(from var(--gent-rot), #3E2C1E 0deg, #3E2C1E 240deg, #C5A059 300deg, #FFF3CD 345deg, #3E2C1E 360deg)';
       }
     });
   }
@@ -265,8 +298,8 @@
       var r = await window.supabaseClient.from('services').select('*');
       var list = (r.data || []).filter(function (s) { return s.is_active !== false; });
       svcGrid.innerHTML = list.map(function (s, idx) {
-        return '<div class="vSvcCard" data-idx="' + idx + '" style="background:#FFF;border:2px solid #D6C7B2;border-radius:12px;padding:12px;text-align:center;cursor:pointer;">' +
-          '<div style="font-size:28px;margin-bottom:4px;">✂️</div>' +
+        return '<div class="vSvcCard" data-idx="' + idx + '" data-photo-done="1" style="background:#FFF;border:2px solid #D6C7B2;border-radius:12px;padding:12px;text-align:center;cursor:pointer;">' +
+          '<div style="margin-bottom:6px;">' + getInstantServiceImgHTML(s.name) + '</div>' +
           '<div style="font-weight:900;font-size:13px;">' + s.name + '</div>' +
           '<div style="font-weight:800;font-size:13px;color:#8C6D3F;">₹' + s.price + '</div>' +
         '</div>';
@@ -342,7 +375,7 @@
 
   setInterval(async function () {
     buildTopActionBar();
-    injectHeroBorderSlide();
+    injectAllBookingBorderSlide();
     var rows = await getBlockedRows();
 
     var vGrid = document.getElementById('vSlotGrid');
@@ -355,6 +388,5 @@
       if (!dStr) return;
       applyBlockToContainer(el.closest('div[id]') || el.parentElement.parentElement, dStr, rows, el.nextSibling || el);
     });
-  }, 500);
+  }, 450);
 })();
-          
