@@ -52,10 +52,17 @@
     if (!svc) return 15;
     if (Number(svc.duration) > 0) return Number(svc.duration);
     var n = String(svc.name || '').toLowerCase();
-    if (n.indexOf('shave') !== -1 || n.indexOf('શેવ') !== -1) return 15;
-    if (n.indexOf('beard') !== -1 || n.indexOf('trim') !== -1 || n.indexOf('દાઢી') !== -1) return 15;
+    if (n.indexOf('wedding') !== -1 || n.indexOf('groom') !== -1) return 210;
+    if (n.indexOf('package') !== -1 || n.indexOf('combo') !== -1) return 90;
+    if (n.indexOf('facial') !== -1 || n.indexOf('colour') !== -1) return 45;
     if (n.indexOf('haircut') !== -1) return 30;
-    return 30;
+    if (n.indexOf('beard') !== -1 || n.indexOf('trim') !== -1) return 20;
+    if (n.indexOf('shave') !== -1) return 15;
+    return 15;
+  }
+
+  function intervalsOverlap(s1, e1, s2, e2) {
+    return s1 < e2 && e1 > s2;
   }
 
   function getInstantServiceVisual(name, imgUrl) {
@@ -82,11 +89,6 @@
       if (!res.error && res.data && res.data.length) {
         var row = res.data[res.data.length - 1];
         var val = row.weekly_holiday || row.holiday_day || row.weekly_off || row.off_day || row.closed_day || '';
-        if (!val) {
-          Object.keys(row).forEach(function (k) {
-            if (k.indexOf('holiday') !== -1 || k.indexOf('off') !== -1 || k.indexOf('closed') !== -1) val += ' ' + row[k];
-          });
-        }
         var found = days.find(function (dy) { return String(val).toLowerCase().indexOf(dy.toLowerCase()) !== -1; });
         dynamicWeeklyOff = found || '';
         settingsLoaded = true;
@@ -146,7 +148,6 @@
     return [];
   }
 
-  // Only block exact minutes occupied by active bookings (leave all other slots available)
   async function getBookedRangesToday() {
     var ranges = [];
     if (!window.supabaseClient) return ranges;
@@ -159,17 +160,11 @@
       if (ad !== iso) return;
       var startM = parseSlotToMins(a.start_time || a.time || a.slot_time);
       if (startM < 0) return;
-      var durM = getServiceBlockMins({ name: a.service_name, duration: a.duration });
+      var endM = toMins(a.end_time);
+      var durM = (endM > startM) ? (endM - startM) : getServiceBlockMins({ name: a.service_name, duration: a.duration });
       ranges.push([startM, startM + durM]);
     });
     return ranges;
-  }
-
-  function isSlotOccupied(slotMins, ranges) {
-    for (var i = 0; i < ranges.length; i++) {
-      if (slotMins >= ranges[i][0] && slotMins < ranges[i][1]) return true;
-    }
-    return false;
   }
 
   function isWeeklyHolidayDate(isoDate) {
@@ -380,6 +375,41 @@
     speakGuj(introTxt);
     document.getElementById('vReplayBtn').onclick = function () { speakGuj(introTxt); };
 
+    var slotGrid = document.getElementById('vSlotGrid');
+    var slots = ['07:30 AM','08:00 AM','08:30 AM','09:00 AM','09:30 AM','10:00 AM','10:30 AM','11:00 AM','11:30 AM','12:00 PM','12:30 PM','02:00 PM','03:00 PM','04:00 PM','05:00 PM','05:30 PM','06:00 PM','06:30 PM','07:00 PM'];
+
+    function renderVoiceSlots() {
+      var now = new Date();
+      var nowMins = now.getHours() * 60 + now.getMinutes();
+      var reqDur = getServiceBlockMins(activeVoiceSvc);
+      activeVoiceSlot = '';
+
+      slotGrid.innerHTML = slots.map(function (sl) {
+        var m = parseSlotToMins(sl);
+        var isPast = m < nowMins;
+        var slotEnd = m + reqDur;
+        var hasConflict = bookedRanges.some(function (rng) {
+          return intervalsOverlap(m, slotEnd, rng[0], rng[1]);
+        });
+        if (isPast || hasConflict) {
+          return '<button type="button" disabled style="background:#E5E7EB;color:#9CA3AF;border:1px solid #D1D5DB;border-radius:10px;padding:10px 6px;font-weight:800;font-size:12px;text-decoration:line-through;opacity:0.55;cursor:not-allowed;">' + sl + '</button>';
+        }
+        return '<button type="button" class="vSlotBtn" data-sl="' + sl + '" style="background:#FFF;border:2px solid #D6C7B2;border-radius:10px;padding:10px 6px;font-weight:900;font-size:12px;cursor:pointer;">🕒 ' + sl + '</button>';
+      }).join('');
+
+      applyBlockToContainer(modal, today, rows, slotGrid);
+
+      slotGrid.querySelectorAll('.vSlotBtn').forEach(function (b) {
+        b.onclick = function () {
+          if (b.disabled) return;
+          slotGrid.querySelectorAll('.vSlotBtn').forEach(function (x) { x.style.background = '#FFF'; x.style.color = '#1F130C'; });
+          b.style.background = '#1F130C'; b.style.color = '#E8CFA0';
+          activeVoiceSlot = b.getAttribute('data-sl');
+          speakGuj(activeVoiceSlot + ' સમય પસંદ કર્યો છે. હવે મોબાઈલ નંબર લખો.');
+        };
+      });
+    }
+
     var svcGrid = document.getElementById('vSvcGrid');
     if (window.supabaseClient) {
       var r = await window.supabaseClient.from('services').select('*');
@@ -389,7 +419,7 @@
         return '<div class="vSvcCard" data-idx="' + idx + '" style="background:#FFF;border:2px solid #D6C7B2;border-radius:12px;padding:12px;text-align:center;cursor:pointer;">' +
           '<div style="margin-bottom:6px;">' + getInstantServiceVisual(s.name, dbImg) + '</div>' +
           '<div style="font-weight:900;font-size:13px;">' + s.name + '</div>' +
-          '<div style="font-weight:800;font-size:13px;color:#8C6D3F;">₹' + s.price + '</div></div>';
+          '<div style="font-weight:800;font-size:12px;color:#8C6D3F;">₹' + s.price + ' • ' + getServiceBlockMins(s) + 'm</div></div>';
       }).join('');
 
       svcGrid.querySelectorAll('.vSvcCard').forEach(function (card) {
@@ -398,37 +428,13 @@
           svcGrid.querySelectorAll('.vSvcCard').forEach(function (c) { c.style.background = '#FFF'; c.style.borderColor = '#D6C7B2'; });
           card.style.background = '#FEF3C7'; card.style.borderColor = '#1F130C';
           activeVoiceSvc = list[Number(card.getAttribute('data-idx'))];
+          renderVoiceSlots();
           speakGuj(activeVoiceSvc.name + ' પસંદ કર્યું છે. હવે સમય દબાવો.');
         };
       });
     }
 
-    var now = new Date();
-    var nowMins = now.getHours() * 60 + now.getMinutes();
-    var slotGrid = document.getElementById('vSlotGrid');
-    var slots = ['10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM', '02:00 PM', '03:00 PM', '04:00 PM', '05:00 PM', '06:00 PM', '07:00 PM'];
-
-    slotGrid.innerHTML = slots.map(function (sl) {
-      var m = parseSlotToMins(sl);
-      var isPast = m < nowMins;
-      var isBooked = isSlotOccupied(m, bookedRanges);
-      if (isPast || isBooked) {
-        return '<button type="button" disabled style="background:#E5E7EB;color:#9CA3AF;border:1px solid #D1D5DB;border-radius:10px;padding:10px 6px;font-weight:800;font-size:12px;text-decoration:line-through;opacity:0.55;cursor:not-allowed;">' + sl + '</button>';
-      }
-      return '<button type="button" class="vSlotBtn" data-sl="' + sl + '" style="background:#FFF;border:2px solid #D6C7B2;border-radius:10px;padding:10px 6px;font-weight:900;font-size:12px;cursor:pointer;">🕒 ' + sl + '</button>';
-    }).join('');
-
-    applyBlockToContainer(modal, today, rows, slotGrid);
-
-    slotGrid.querySelectorAll('.vSlotBtn').forEach(function (b) {
-      b.onclick = function () {
-        if (b.disabled) return;
-        slotGrid.querySelectorAll('.vSlotBtn').forEach(function (x) { x.style.background = '#FFF'; x.style.color = '#1F130C'; });
-        b.style.background = '#1F130C'; b.style.color = '#E8CFA0';
-        activeVoiceSlot = b.getAttribute('data-sl');
-        speakGuj(activeVoiceSlot + ' સમય પસંદ કર્યો છે. હવે મોબાઈલ નંબર લખો.');
-      };
-    });
+    renderVoiceSlots();
 
     document.getElementById('vConfirmBtn').onclick = async function () {
       if (closedTodayReason) { speakGuj('આજે સ્ટુડિયો બંધ છે.'); return; }
