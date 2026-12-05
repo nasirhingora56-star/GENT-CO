@@ -293,13 +293,81 @@
 
     var vGrid = document.getElementById('vSlotGrid');
     if (vGrid) {
-      applyBlockToContainer(vGrid.closest('div[id]') || vGrid.parentElement, getTodayISO(), rows, vGrid);
+        function applyBlockToContainer(container, targetDate, rows, anchorEl) {
+    if (!container || !targetDate) return;
+    var dayBlocks = rows.filter(function (b) {
+      var bd = normDateStr(b.date || b.block_date || b.slot_date || b.day);
+      return bd === targetDate;
+    });
+
+    var holReason = isWeeklyHolidayDate(targetDate);
+    if (holReason) {
+      dayBlocks = dayBlocks.concat([{ date: targetDate, type: 'Full Day', reason: holReason }]);
     }
 
-    document.querySelectorAll('select, input[type="date"]').forEach(function (el) {
-      var dStr = normDateStr(el.value);
-      if (!dStr) return;
-      applyBlockToContainer(el.closest('div[id]') || el.parentElement.parentElement, dStr, rows, el.nextSibling || el);
+    var banId = (container.id === 'voiceBookModal') ? 'gentVoiceBlockBan' : 'gentMainBlockBan';
+    var oldBanner = document.getElementById(banId);
+
+    if (!dayBlocks.length) {
+      if (oldBanner) oldBanner.remove();
+      container.querySelectorAll('button[data-gent-locked="1"]').forEach(function (btn) {
+        btn.disabled = false;
+        btn.style.opacity = '';
+        btn.style.textDecoration = '';
+        btn.style.pointerEvents = '';
+        btn.removeAttribute('data-gent-locked');
+      });
+      return;
+    }
+
+    var isFullDay = dayBlocks.some(function (b) {
+      var tp = String(b.type || b.block_type || b.time || '').toLowerCase();
+      return tp.indexOf('full') !== -1 || (!b.start_time && !b.start && !b.from_time);
+    });
+
+    if (isFullDay) {
+      var reason = dayBlocks[0].reason || 'Blocked';
+      var msg = '🚫 આ તારીખે સ્ટુડિયો બંધ છે (' + reason + ') • કૃપા કરીને બીજી તારીખ પસંદ કરો';
+      if (oldBanner) {
+        if (oldBanner.innerHTML !== msg) oldBanner.innerHTML = msg;
+      } else if (anchorEl && anchorEl.parentNode) {
+        var ban = document.createElement('div');
+        ban.id = banId;
+        ban.className = 'gentBlockBanner';
+        ban.style.cssText = 'background:#FEE2E2;border:2px solid #DC2626;color:#991B1B;padding:12px;border-radius:12px;text-align:center;font-weight:900;font-size:13px;margin:10px 0;';
+        ban.innerHTML = msg;
+        anchorEl.parentNode.insertBefore(ban, anchorEl);
+      }
+
+      container.querySelectorAll('button').forEach(function (btn) {
+        var t = (btn.textContent || '').trim();
+        if (/\d{1,2}:\d{2}/.test(t) || t.toUpperCase().indexOf('CONFIRM') !== -1 || t.indexOf('કન્ફર્મ') !== -1) {
+          btn.disabled = true;
+          btn.style.opacity = '0.28';
+          btn.style.pointerEvents = 'none';
+          btn.setAttribute('data-gent-locked', '1');
+        }
+      });
+    } else {
+      if (oldBanner) oldBanner.remove();
+      container.querySelectorAll('button').forEach(function (btn) {
+        var sMin = parseSlotToMins(btn.textContent);
+        if (sMin < 0) return;
+        var isBlockedSlot = dayBlocks.some(function (b) {
+          var st = parseSlotToMins(b.start_time || b.start || b.from_time);
+          var en = parseSlotToMins(b.end_time || b.end || b.to_time);
+          return st >= 0 && en > st && sMin >= st && sMin < en;
+        });
+        if (isBlockedSlot) {
+          btn.disabled = true;
+          btn.style.opacity = '0.28';
+          btn.style.textDecoration = 'line-through';
+          btn.style.pointerEvents = 'none';
+          btn.setAttribute('data-gent-locked', '1');
+        }
+      });
+    }
+        }
     });
   }, 500);
 })();
