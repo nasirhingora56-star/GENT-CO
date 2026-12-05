@@ -5,6 +5,7 @@
   var cachedBlocks = null;
   var lastBlockFetch = 0;
   var dynamicWeeklyOff = '';
+  var settingsLoaded = false;
   var lastSettingsFetch = 0;
 
   function stopGujVoice() {
@@ -62,17 +63,23 @@
   async function syncWeeklyHolidayFromDB() {
     if (!window.supabaseClient) return;
     var now = Date.now();
-    if (now - lastSettingsFetch < 4000) return;
+    if (settingsLoaded && now - lastSettingsFetch < 3000) return;
     lastSettingsFetch = now;
     var days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     var tables = ['studio_settings', 'settings', 'business_settings'];
     for (var i = 0; i < tables.length; i++) {
       var res = await window.supabaseClient.from(tables[i]).select('*');
       if (!res.error && res.data && res.data.length) {
-        var row = res.data[0];
-        var raw = String(row.weekly_holiday || row.holiday_day || row.weekly_off || row.off_day || row.closed_day || JSON.stringify(row));
-        var found = days.find(function (dy) { return raw.toLowerCase().indexOf(dy.toLowerCase()) !== -1; });
+        var row = res.data[res.data.length - 1];
+        var val = row.weekly_holiday || row.holiday_day || row.weekly_off || row.off_day || row.closed_day || '';
+        if (!val) {
+          Object.keys(row).forEach(function (k) {
+            if (k.indexOf('holiday') !== -1 || k.indexOf('off') !== -1 || k.indexOf('closed') !== -1) val += ' ' + row[k];
+          });
+        }
+        var found = days.find(function (dy) { return String(val).toLowerCase().indexOf(dy.toLowerCase()) !== -1; });
         dynamicWeeklyOff = found || '';
+        settingsLoaded = true;
         return;
       }
     }
@@ -130,17 +137,13 @@
   }
 
   function isWeeklyHolidayDate(isoDate) {
+    if (!settingsLoaded || !dynamicWeeklyOff) return '';
     var days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     var p = isoDate.split('-');
     if (p.length !== 3) return '';
     var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
     var dayName = days[dt.getDay()];
-    if (dynamicWeeklyOff) {
-      return dayName.toLowerCase() === dynamicWeeklyOff.toLowerCase() ? (dynamicWeeklyOff + ' Weekly Holiday') : '';
-    }
-    var m = (document.body.textContent || '').match(/Weekly Holiday\s*(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)/i);
-    if (!m) return '';
-    return dayName.toLowerCase() === m[1].toLowerCase() ? (m[1] + ' Weekly Holiday') : '';
+    return dayName.toLowerCase() === dynamicWeeklyOff.toLowerCase() ? (dynamicWeeklyOff + ' Weekly Holiday') : '';
   }
 
   function isFullDayClosed(isoDate, rows) {
