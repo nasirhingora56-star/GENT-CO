@@ -1,14 +1,15 @@
 (function () {
   var BAKI_KEY = 'gent_baki_records_v4';
+  var OFF_KEY = 'gent_manual_off_dates';
 
-  function loadBaki() {
-    try { return JSON.parse(localStorage.getItem(BAKI_KEY) || '[]'); } catch (e) { return []; }
-  }
-  function saveBaki(list) {
-    try { localStorage.setItem(BAKI_KEY, JSON.stringify(list)); } catch (e) {}
-  }
-  function getTodayISO() {
+  function loadBaki() { try { return JSON.parse(localStorage.getItem(BAKI_KEY) || '[]'); } catch (e) { return []; } }
+  function saveBaki(l) { try { localStorage.setItem(BAKI_KEY, JSON.stringify(l)); } catch (e) {} }
+  function loadOffs() { try { return JSON.parse(localStorage.getItem(OFF_KEY) || '{}'); } catch (e) { return {}; } }
+  function saveOffs(o) { try { localStorage.setItem(OFF_KEY, JSON.stringify(o)); } catch (e) {} }
+
+  function getISO(addDays) {
     var d = new Date();
+    if (addDays) d.setDate(d.getDate() + addDays);
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
   function cleanPhone(p) {
@@ -30,26 +31,16 @@
     return h * 60 + min;
   }
 
-  async function insertBlockAutoCol(iso, reason) {
-    if (!window.supabaseClient) return { error: { message: 'No DB' } };
+  async function markDateClosedDB(iso, reason) {
+    var offs = loadOffs(); offs[iso] = reason; saveOffs(offs);
+    if (!window.supabaseClient) return;
     var sample = await window.supabaseClient.from('blocked_slots').select('*').limit(1);
     var cols = (sample.data && sample.data.length) ? Object.keys(sample.data[0]) : [];
-    var dateCol = cols.find(function (c) { return c.indexOf('date') !== -1; }) || 'block_date';
-    var typeCol = cols.find(function (c) { return c.indexOf('type') !== -1; });
-    var reasonCol = cols.find(function (c) { return c.indexOf('reason') !== -1 || c.indexOf('note') !== -1; });
-
-    var payload = {};
-    payload[dateCol] = iso;
-    if (typeCol) payload[typeCol] = 'Full Day';
-    if (reasonCol) payload[reasonCol] = reason;
-
-    var res = await window.supabaseClient.from('blocked_slots').insert([payload]);
-    if (res.error) {
-      var altCol = dateCol === 'block_date' ? 'slot_date' : 'block_date';
-      var p2 = {}; p2[altCol] = iso;
-      res = await window.supabaseClient.from('blocked_slots').insert([p2]);
-    }
-    return res;
+    var dCol = cols.find(function (c) { return c.indexOf('date') !== -1; }) || 'block_date';
+    var tCol = cols.find(function (c) { return c.indexOf('type') !== -1; });
+    var rCol = cols.find(function (c) { return c.indexOf('reason') !== -1 || c.indexOf('note') !== -1; });
+    var p = {}; p[dCol] = iso; if (tCol) p[tCol] = 'Full Day'; if (rCol) p[rCol] = reason;
+    await window.supabaseClient.from('blocked_slots').insert([p]);
   }
 
   function injectOwnerBar() {
@@ -61,17 +52,17 @@
       '<button type="button" id="openWalkinBtn" style="background:#10B981;color:#022C22;border:none;padding:8px 12px;border-radius:10px;font-weight:900;font-size:12px;cursor:pointer;">⚡ + Walk-In</button>' +
       '<button type="button" id="openBakiBtn" style="background:#C5A059;color:#1A110B;border:none;padding:8px 12px;border-radius:10px;font-weight:900;font-size:12px;cursor:pointer;">📒 બાકી (<span id="bakiCountBadge">0</span>)</button>' +
       '<button type="button" id="quickOffBtn" style="background:#7F1D1D;color:#FEE2E2;border:1px solid #EF4444;padding:8px 12px;border-radius:10px;font-weight:800;font-size:12px;cursor:pointer;">🚫 આજ બંધ</button>' +
-      '<a href="tv.html" target="_blank" style="background:#2B1B12;color:#FDE68A;border:1.5px solid #C5A059;padding:7px 12px;border-radius:10px;font-weight:900;font-size:12px;text-decoration:none;">📺 LIVE TV</a>';
+      '<a href="index.html?tv=1" target="_blank" style="background:#2B1B12;color:#FDE68A;border:1.5px solid #C5A059;padding:7px 12px;border-radius:10px;font-weight:900;font-size:12px;text-decoration:none;">📺 LIVE TV</a>';
     document.body.insertBefore(bar, document.body.firstChild);
     updateBakiBadge();
 
     document.getElementById('openWalkinBtn').onclick = openWalkinModal;
     document.getElementById('openBakiBtn').onclick = openBakiModal;
     document.getElementById('quickOffBtn').onclick = async function () {
-      var iso = getTodayISO();
+      var iso = getISO(0);
       if (!confirm('Aaj (' + iso + ') studio Full Day Block karna hai?')) return;
-      var ins = await insertBlockAutoCol(iso, 'Owner Off');
-      alert(ins.error ? ('Error: ' + ins.error.message) : '✅ Aaj ki date Full Day Block ho gayi!');
+      await markDateClosedDB(iso, 'Owner Off');
+      alert('✅ Aaj ki date (' + iso + ') Full Day Block ho gayi!');
     };
   }
 
@@ -81,45 +72,42 @@
     if (b) b.textContent = String(list.length);
   }
 
-  async function getTodayStudioAvailability() {
-    var iso = getTodayISO();
+  async function checkDateAvailability(iso) {
+    var p = iso.split('-');
+    var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
     var dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    var todayDay = dayNames[new Date().getDay()];
-    var closedReason = '';
+    var dayName = dayNames[dt.getDay()];
+    var closedReason = loadOffs()[iso] || '';
     var blockedRanges = [];
     var bookedMins = {};
 
+    // Check Studio Settings text on admin page + DB for weekly holiday
+    var pageTxt = (document.body.innerText || '').toLowerCase();
+    if (pageTxt.indexOf('saturday (closed)') !== -1 && dayName === 'Saturday') closedReason = 'Saturday Weekly Holiday';
+
     if (window.supabaseClient) {
-      // Check all setting tables for weekly holiday
       var stTables = ['studio_settings', 'settings', 'business_settings'];
       for (var t = 0; t < stTables.length; t++) {
         var sr = await window.supabaseClient.from(stTables[t]).select('*');
         if (sr.data && sr.data.length) {
           var rowStr = JSON.stringify(sr.data[0]).toLowerCase();
-          if (rowStr.indexOf(todayDay.toLowerCase()) !== -1) closedReason = todayDay + ' Weekly Holiday';
+          if (rowStr.indexOf(dayName.toLowerCase()) !== -1) closedReason = dayName + ' Weekly Holiday';
         }
       }
 
-      // Check blocked_slots (any date column name)
       var blRes = await window.supabaseClient.from('blocked_slots').select('*');
       (blRes.data || []).forEach(function (b) {
         var bd = String(b.block_date || b.date || b.slot_date || '').slice(0, 10);
         if (bd !== iso) return;
         var tp = String(b.type || b.block_type || '').toLowerCase();
-        var s1 = toMins(b.start_time || b.start || b.from_time);
-        var e1 = toMins(b.end_time || b.end || b.to_time);
-        if (tp.indexOf('full') !== -1 || (s1 < 0 && e1 < 0)) {
-          closedReason = b.reason || 'Studio Off Today';
-        } else if (s1 >= 0 && e1 > s1) {
-          blockedRanges.push([s1, e1]);
-        }
+        var s1 = toMins(b.start_time || b.start || b.from_time), e1 = toMins(b.end_time || b.end || b.to_time);
+        if (tp.indexOf('full') !== -1 || (s1 < 0 && e1 < 0)) closedReason = b.reason || 'Studio Off';
+        else if (s1 >= 0 && e1 > s1) blockedRanges.push([s1, e1]);
       });
 
-      // Check booked appointments today
       var apRes = await window.supabaseClient.from('appointments').select('*');
       (apRes.data || []).forEach(function (a) {
-        var st = String(a.status || '').toLowerCase();
-        if (st === 'cancelled') return;
+        if (String(a.status || '').toLowerCase() === 'cancelled') return;
         var ad = String(a.date || a.appointment_date || a.start_time || '').slice(0, 10);
         if (ad === iso) {
           var m = toMins(a.start_time || a.time);
@@ -128,13 +116,14 @@
       });
     }
 
+    var isToday = iso === getISO(0);
     var now = new Date();
     var nowMins = now.getHours() * 60 + now.getMinutes();
     var allSlots = ['07:30 AM','08:00 AM','08:30 AM','09:00 AM','09:30 AM','10:00 AM','10:30 AM','11:00 AM','11:30 AM','12:00 PM','12:30 PM','01:00 PM','01:30 PM','02:00 PM','02:30 PM','03:00 PM','03:30 PM','04:00 PM','04:30 PM','05:00 PM','05:30 PM','06:00 PM','06:30 PM','07:00 PM','07:30 PM'];
 
     var freeSlots = allSlots.filter(function (sl) {
       var m = toMins(sl);
-      if (m < nowMins - 15) return false;
+      if (isToday && m < nowMins - 10) return false;
       if (bookedMins[m]) return false;
       for (var i = 0; i < blockedRanges.length; i++) {
         if (m >= blockedRanges[i][0] && m < blockedRanges[i][1]) return false;
@@ -154,23 +143,10 @@
       var r = await window.supabaseClient.from('services').select('*');
       svcs = (r.data || []).filter(function (s) { return s.is_active !== false; });
     }
-    var avail = await getTodayStudioAvailability();
 
     var modal = document.createElement('div');
     modal.id = 'walkinFastModal';
     modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;padding:12px;';
-
-    var slotSectionHTML = avail.closedReason
-      ? '<div style="background:#7F1D1D;border:1.5px solid #EF4444;color:#FEE2E2;padding:10px;border-radius:10px;font-weight:900;font-size:13px;text-align:center;margin-bottom:10px;">🚫 આજ સ્ટુડિયો બંધ છે (' + avail.closedReason + ')</div>'
-      : (!avail.freeSlots.length
-          ? '<div style="background:#7F1D1D;color:#FEE2E2;padding:10px;border-radius:10px;font-weight:800;font-size:13px;text-align:center;margin-bottom:10px;">આજના બધા સ્લોટ પૂરા થઈ ગયા છે</div>'
-          : '<div style="font-size:12px;color:#A7F3D0;margin-bottom:4px;">🕒 Available Free Slot (' + avail.freeSlots.length + ' Khali):</div>' +
-            '<select id="wkSlot" style="width:100%;padding:10px;border-radius:8px;border:1px solid #10B981;background:#064E3B;color:#FFF;font-weight:800;margin-bottom:10px;box-sizing:border-box;">' +
-              avail.freeSlots.map(function (sl) { return '<option value="' + sl + '">✅ ' + sl + '</option>'; }).join('') +
-            '</select>');
-
-    var canBook = !avail.closedReason && avail.freeSlots.length > 0;
-
     modal.innerHTML =
       '<div style="background:#1F130C;border:2px solid #10B981;border-radius:16px;padding:18px;width:100%;max-width:390px;color:#F7F3EB;font-family:sans-serif;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
@@ -179,24 +155,50 @@
         '</div>' +
         '<input id="wkName" placeholder="Customer Name (e.g. Walk-in Guest)" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;margin-bottom:8px;box-sizing:border-box;" />' +
         '<input id="wkPhone" type="tel" maxlength="10" placeholder="Mobile Number (Optional)" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;margin-bottom:8px;box-sizing:border-box;" />' +
-        '<select id="wkSvc" style="width:100%;padding:10px;border-radius:8px;border:1px solid #C5A059;background:#2B1B12;color:#FFF;margin-bottom:10px;box-sizing:border-box;">' +
+        '<select id="wkSvc" style="width:100%;padding:10px;border-radius:8px;border:1px solid #C5A059;background:#2B1B12;color:#FFF;margin-bottom:8px;box-sizing:border-box;">' +
           svcs.map(function (s, i) { return '<option value="' + i + '">' + s.name + ' - ₹' + s.price + '</option>'; }).join('') +
         '</select>' +
-        slotSectionHTML +
-        '<button type="button" id="wkSaveBtn" ' + (canBook ? '' : 'disabled') + ' style="width:100%;background:' + (canBook ? '#10B981' : '#4B5563') + ';color:' + (canBook ? '#022C22' : '#9CA3AF') + ';border:none;padding:12px;border-radius:10px;font-weight:900;font-size:15px;cursor:' + (canBook ? 'pointer' : 'not-allowed') + ';">✅ ADD WALK-IN NOW</button>' +
+        '<div style="font-size:12px;color:#E8CFA0;margin-bottom:4px;">📅 Date Chunein:</div>' +
+        '<input id="wkDate" type="date" value="' + getISO(0) + '" style="width:100%;padding:9px;border-radius:8px;border:1px solid #8C6D3F;background:#2B1B12;color:#FFF;margin-bottom:8px;box-sizing:border-box;" />' +
+        '<div id="wkSlotBox">Checking slots...</div>' +
+        '<button type="button" id="wkSaveBtn" style="width:100%;background:#10B981;color:#022C22;border:none;padding:12px;border-radius:10px;font-weight:900;font-size:15px;cursor:pointer;">✅ ADD WALK-IN NOW</button>' +
       '</div>';
     document.body.appendChild(modal);
 
-    if (!canBook) return;
+    async function refreshWalkinSlots() {
+      var iso = document.getElementById('wkDate').value || getISO(0);
+      var box = document.getElementById('wkSlotBox');
+      var btn = document.getElementById('wkSaveBtn');
+      var avail = await checkDateAvailability(iso);
+      if (avail.closedReason) {
+        box.innerHTML = '<div style="background:#7F1D1D;border:1.5px solid #EF4444;color:#FEE2E2;padding:10px;border-radius:10px;font-weight:900;font-size:13px;text-align:center;margin-bottom:10px;">🚫 આ તારીખે સ્ટુડિયો બંધ છે (' + avail.closedReason + ')</div>';
+        btn.disabled = true; btn.style.background = '#4B5563'; btn.style.color = '#9CA3AF';
+      } else if (!avail.freeSlots.length) {
+        box.innerHTML = '<div style="background:#7F1D1D;color:#FEE2E2;padding:10px;border-radius:10px;font-weight:800;font-size:13px;text-align:center;margin-bottom:10px;">આ તારીખના બધા સ્લોટ ફુલ છે</div>';
+        btn.disabled = true; btn.style.background = '#4B5563'; btn.style.color = '#9CA3AF';
+      } else {
+        box.innerHTML = '<div style="font-size:12px;color:#A7F3D0;margin-bottom:4px;">🕒 Free Slots (' + avail.freeSlots.length + ' Khali):</div>' +
+          '<select id="wkSlot" style="width:100%;padding:10px;border-radius:8px;border:1px solid #10B981;background:#064E3B;color:#FFF;font-weight:800;margin-bottom:10px;box-sizing:border-box;">' +
+            avail.freeSlots.map(function (sl) { return '<option value="' + sl + '">✅ ' + sl + '</option>'; }).join('') +
+          '</select>';
+        btn.disabled = false; btn.style.background = '#10B981'; btn.style.color = '#022C22';
+      }
+    }
+
+    document.getElementById('wkDate').onchange = refreshWalkinSlots;
+    await refreshWalkinSlots();
+
     document.getElementById('wkSaveBtn').onclick = async function () {
+      var slEl = document.getElementById('wkSlot');
+      if (this.disabled || !slEl) return;
       var nm = (document.getElementById('wkName').value || '').trim() || 'Walk-in Guest';
       var ph = cleanPhone(document.getElementById('wkPhone').value);
       var s = svcs[Number(document.getElementById('wkSvc').value || 0)];
-      var sl = document.getElementById('wkSlot').value;
+      var isoDate = document.getElementById('wkDate').value || getISO(0);
+      var sl = slEl.value;
       if (!s || !sl) return;
       this.textContent = 'Saving...';
 
-      var isoDate = getTodayISO();
       var m = sl.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
       var hh = parseInt(m[1], 10), mm = m[2], ap = m[3].toUpperCase();
       if (ap === 'PM' && hh < 12) hh += 12;
@@ -215,7 +217,7 @@
       }
 
       modal.remove();
-      if (ph) openSmartWA(ph, 'Namaste ' + nm + ', GENT & CO mein aapka Walk-In slot (' + s.name + ' - ' + sl + ') confirm ho gaya hai. Dhanyawad!');
+      if (ph) openSmartWA(ph, 'Namaste ' + nm + ', GENT & CO mein aapka Walk-In slot (' + s.name + ' • ' + isoDate + ' • ' + sl + ') confirm ho gaya hai. Dhanyawad!');
       document.querySelectorAll('button').forEach(function (b) {
         if ((b.textContent || '').toUpperCase().indexOf('REFRESH LIVE DATA') !== -1) b.click();
       });
@@ -237,10 +239,7 @@
       : list.map(function (b, idx) {
           var due = Math.max(0, Number(b.total) - Number(b.paid));
           var itemsList = Array.isArray(b.items) ? b.items : [{ svc: b.service, amt: b.total, dt: b.date }];
-          var breakdown = itemsList.map(function (it) {
-            return '• ' + it.svc + ': ₹' + it.amt + (it.dt ? ' (' + it.dt + ')' : '');
-          }).join('<br>');
-
+          var breakdown = itemsList.map(function (it) { return '• ' + it.svc + ': ₹' + it.amt + (it.dt ? ' (' + it.dt + ')' : ''); }).join('<br>');
           return '<div style="background:#2B1B12;border:1px solid #5C4535;border-radius:12px;padding:10px;margin-bottom:8px;">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;">' +
               '<div><strong>' + b.name + '</strong>' + (b.phone ? ' <span style="font-size:11px;color:#D6C7B2;">• 📞 ' + b.phone + '</span>' : '') + '</div>' +
@@ -288,24 +287,20 @@
       if (!nm || tot <= 0) { alert('Customer ka naam aur Total ₹ likhein!'); return; }
 
       var arr = loadBaki();
-      var existing = arr.find(function (x) {
-        return (ph && x.phone === ph) || (x.name.toLowerCase() === nm.toLowerCase());
-      });
+      var existing = arr.find(function (x) { return (ph && x.phone === ph) || (x.name.toLowerCase() === nm.toLowerCase()); });
 
       if (existing) {
         if (!Array.isArray(existing.items)) existing.items = [{ svc: existing.service, amt: existing.total, dt: existing.date }];
-        existing.items.push({ svc: sv, amt: tot, dt: getTodayISO() });
+        existing.items.push({ svc: sv, amt: tot, dt: getISO(0) });
         existing.total = Number(existing.total) + tot;
         existing.paid = Number(existing.paid) + pd;
         if (ph) existing.phone = ph;
         if (existing.paid >= existing.total) arr = arr.filter(function (x) { return x !== existing; });
       } else if (tot > pd) {
-        arr.unshift({ id: Date.now(), name: nm, phone: ph, service: sv, items: [{ svc: sv, amt: tot, dt: getTodayISO() }], total: tot, paid: pd, date: getTodayISO() });
+        arr.unshift({ id: Date.now(), name: nm, phone: ph, service: sv, items: [{ svc: sv, amt: tot, dt: getISO(0) }], total: tot, paid: pd, date: getISO(0) });
       }
 
-      saveBaki(arr);
-      updateBakiBadge();
-      openBakiModal();
+      saveBaki(arr); updateBakiBadge(); openBakiModal();
     };
 
     modal.querySelectorAll('.bakiPartBtn').forEach(function (btn) {
@@ -316,19 +311,14 @@
         if (addStr === null) return;
         item.paid = Number(item.paid) + Math.max(0, Number(addStr) || 0);
         if (item.paid >= Number(item.total)) arr.splice(Number(btn.getAttribute('data-i')), 1);
-        saveBaki(arr);
-        updateBakiBadge();
-        openBakiModal();
+        saveBaki(arr); updateBakiBadge(); openBakiModal();
       };
     });
 
     modal.querySelectorAll('.bakiFullBtn').forEach(function (btn) {
       btn.onclick = function () {
-        var arr = loadBaki();
-        arr.splice(Number(btn.getAttribute('data-i')), 1);
-        saveBaki(arr);
-        updateBakiBadge();
-        openBakiModal();
+        var arr = loadBaki(); arr.splice(Number(btn.getAttribute('data-i')), 1);
+        saveBaki(arr); updateBakiBadge(); openBakiModal();
       };
     });
 
@@ -338,8 +328,7 @@
         var due = Math.max(0, Number(b.total) - Number(b.paid));
         var itemsList = Array.isArray(b.items) ? b.items : [{ svc: b.service, amt: b.total }];
         var details = itemsList.map(function (it) { return '• ' + it.svc + ': ₹' + it.amt; }).join('\n');
-        var msg = 'Namaste ' + b.name + ', GENT & CO ka hisab reminder:\n' + details + '\n• Kul Total: ₹' + b.total + '\n• Jama: ₹' + b.paid + '\n• Baki Balance: ₹' + due + '\nKripya jald clear karein. Dhanyawad!';
-        openSmartWA(b.phone, msg);
+        openSmartWA(b.phone, 'Namaste ' + b.name + ', GENT & CO ka hisab reminder:\n' + details + '\n• Kul Total: ₹' + b.total + '\n• Jama: ₹' + b.paid + '\n• Baki Balance: ₹' + due + '\nKripya jald clear karein. Dhanyawad!');
       };
     });
   }
