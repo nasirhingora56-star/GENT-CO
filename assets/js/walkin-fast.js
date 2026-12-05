@@ -31,6 +31,23 @@
     return h * 60 + min;
   }
 
+  function getSvcDurMins(svc) {
+    if (!svc) return 15;
+    if (Number(svc.duration) > 0) return Number(svc.duration);
+    var n = String(svc.name || '').toLowerCase();
+    if (n.indexOf('wedding') !== -1 || n.indexOf('groom') !== -1) return 210;
+    if (n.indexOf('package') !== -1 || n.indexOf('combo') !== -1) return 90;
+    if (n.indexOf('facial') !== -1 || n.indexOf('colour') !== -1) return 45;
+    if (n.indexOf('haircut') !== -1) return 30;
+    if (n.indexOf('beard') !== -1 || n.indexOf('trim') !== -1) return 20;
+    if (n.indexOf('shave') !== -1) return 15;
+    return 15;
+  }
+
+  function intervalsOverlap(s1, e1, s2, e2) {
+    return s1 < e2 && e1 > s2;
+  }
+
   async function getLatestWeeklyOffFromDB() {
     if (!window.supabaseClient) return '';
     var days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -88,14 +105,13 @@
     if (b) b.textContent = String(list.length);
   }
 
-  async function checkDateAvailability(iso) {
+  async function checkDateAvailability(iso, selDurMins) {
     var p = iso.split('-');
     var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
     var dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     var dayName = dayNames[dt.getDay()];
     var closedReason = loadOffs()[iso] || '';
-    var blockedRanges = [];
-    var bookedMins = {};
+    var busyIntervals = [];
 
     var weeklyOff = await getLatestWeeklyOffFromDB();
     if (weeklyOff && dayName.toLowerCase() === weeklyOff.toLowerCase()) {
@@ -110,7 +126,7 @@
         var tp = String(b.type || b.block_type || '').toLowerCase();
         var s1 = toMins(b.start_time || b.start || b.from_time), e1 = toMins(b.end_time || b.end || b.to_time);
         if (tp.indexOf('full') !== -1 || (s1 < 0 && e1 < 0)) closedReason = b.reason || 'Studio Off';
-        else if (s1 >= 0 && e1 > s1) blockedRanges.push([s1, e1]);
+        else if (s1 >= 0 && e1 > s1) busyIntervals.push([s1, e1]);
       });
 
       var apRes = await window.supabaseClient.from('appointments').select('*');
@@ -118,24 +134,27 @@
         var st = String(a.status || '').toLowerCase();
         if (st === 'cancelled' || st === 'completed') return;
         var ad = String(a.date || a.appointment_date || a.booking_date || '').slice(0, 10);
-        if (ad === iso) {
-          var m = toMins(a.start_time || a.time || a.slot_time);
-          if (m >= 0) bookedMins[m] = true;
-        }
+        if (ad !== iso) return;
+        var m = toMins(a.start_time || a.time || a.slot_time);
+        if (m < 0) return;
+        var endM = toMins(a.end_time);
+        var dur = (endM > m) ? (endM - m) : getSvcDurMins({ name: a.service_name, duration: a.duration });
+        busyIntervals.push([m, m + dur]);
       });
     }
 
     var isToday = iso === getISO(0);
     var now = new Date();
     var nowMins = now.getHours() * 60 + now.getMinutes();
+    var reqDur = Math.max(15, Number(selDurMins) || 15);
     var allSlots = ['07:30 AM','08:00 AM','08:30 AM','09:00 AM','09:30 AM','10:00 AM','10:30 AM','11:00 AM','11:30 AM','12:00 PM','12:30 PM','01:00 PM','01:30 PM','02:00 PM','02:30 PM','03:00 PM','03:30 PM','04:00 PM','04:30 PM','05:00 PM','05:30 PM','06:00 PM','06:30 PM','07:00 PM','07:30 PM'];
 
     var freeSlots = allSlots.filter(function (sl) {
       var m = toMins(sl);
       if (isToday && m < nowMins) return false;
-      if (bookedMins[m]) return false;
-      for (var i = 0; i < blockedRanges.length; i++) {
-        if (m >= blockedRanges[i][0] && m < blockedRanges[i][1]) return false;
+      var slotEnd = m + reqDur;
+      for (var i = 0; i < busyIntervals.length; i++) {
+        if (intervalsOverlap(m, slotEnd, busyIntervals[i][0], busyIntervals[i][1])) return false;
       }
       return true;
     });
@@ -188,7 +207,7 @@
         '<input id="wkName" placeholder="Customer Name (e.g. Walk-in Guest)" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;margin-bottom:8px;box-sizing:border-box;" />' +
         '<input id="wkPhone" type="tel" maxlength="10" placeholder="Mobile Number (Optional)" style="width:100%;padding:10px;border-radius:8px;border:1px solid #5C4535;background:#2B1B12;color:#FFF;margin-bottom:8px;box-sizing:border-box;" />' +
         '<select id="wkSvc" style="width:100%;padding:10px;border-radius:8px;border:1px solid #C5A059;background:#2B1B12;color:#FFF;margin-bottom:8px;box-sizing:border-box;">' +
-          svcs.map(function (s, i) { return '<option value="' + i + '">' + s.name + ' - ₹' + s.price + '</option>'; }).join('') +
+          svcs.map(function (s, i) { return '<option value="' + i + '">' + s.name + ' - ₹' + s.price + ' (' + getSvcDurMins(s) + 'm)</option>'; }).join('') +
         '</select>' +
         '<div style="font-size:12px;color:#E8CFA0;margin-bottom:4px;">📅 Date Chunein:</div>' +
         '<input id="wkDate" type="date" value="' + getISO(0) + '" style="width:100%;padding:9px;border-radius:8px;border:1px solid #8C6D3F;background:#2B1B12;color:#FFF;margin-bottom:8px;box-sizing:border-box;" />' +
@@ -199,14 +218,16 @@
 
     async function refreshWalkinSlots() {
       var iso = document.getElementById('wkDate').value || getISO(0);
+      var s = svcs[Number(document.getElementById('wkSvc').value || 0)];
       var box = document.getElementById('wkSlotBox');
       var btn = document.getElementById('wkSaveBtn');
-      var avail = await checkDateAvailability(iso);
+      box.innerHTML = '<div style="font-size:12px;color:#E8CFA0;padding:8px 0;">Checking slots...</div>';
+      var avail = await checkDateAvailability(iso, getSvcDurMins(s));
       if (avail.closedReason) {
         box.innerHTML = '<div style="background:#7F1D1D;border:1.5px solid #EF4444;color:#FEE2E2;padding:10px;border-radius:10px;font-weight:900;font-size:13px;text-align:center;margin-bottom:10px;">🚫 આ તારીખે સ્ટુડિયો બંધ છે (' + avail.closedReason + ')</div>';
         btn.disabled = true; btn.style.background = '#4B5563'; btn.style.color = '#9CA3AF';
       } else if (!avail.freeSlots.length) {
-        box.innerHTML = '<div style="background:#7F1D1D;color:#FEE2E2;padding:10px;border-radius:10px;font-weight:800;font-size:13px;text-align:center;margin-bottom:10px;">આ તારીખના બધા સ્લોટ ફુલ છે</div>';
+        box.innerHTML = '<div style="background:#7F1D1D;color:#FEE2E2;padding:10px;border-radius:10px;font-weight:800;font-size:13px;text-align:center;margin-bottom:10px;">આ સર્વિસ માટે કોઈ ખાલી સ્લોટ નથી</div>';
         btn.disabled = true; btn.style.background = '#4B5563'; btn.style.color = '#9CA3AF';
       } else {
         box.innerHTML = '<div style="font-size:12px;color:#A7F3D0;margin-bottom:4px;">🕒 Free Slots (' + avail.freeSlots.length + ' Khali):</div>' +
@@ -218,6 +239,7 @@
     }
 
     document.getElementById('wkDate').onchange = refreshWalkinSlots;
+    document.getElementById('wkSvc').onchange = refreshWalkinSlots;
     await refreshWalkinSlots();
 
     document.getElementById('wkSaveBtn').onclick = async function () {
@@ -236,7 +258,7 @@
       if (ap === 'PM' && hh < 12) hh += 12;
       if (ap === 'AM' && hh === 12) hh = 0;
       var pureTime24 = String(hh).padStart(2, '0') + ':' + mm + ':00';
-      var endMins = hh * 60 + parseInt(mm, 10) + (Number(s.duration) || 30);
+      var endMins = hh * 60 + parseInt(mm, 10) + getSvcDurMins(s);
       var endTime24 = String(Math.floor(endMins / 60) % 24).padStart(2, '0') + ':' + String(endMins % 60).padStart(2, '0') + ':00';
 
       var ins = await insertAppointmentSafe({
