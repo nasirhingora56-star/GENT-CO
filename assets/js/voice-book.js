@@ -136,6 +136,23 @@
     return [];
   }
 
+  async function getBookedMinsToday() {
+    var booked = {};
+    if (!window.supabaseClient) return booked;
+    var iso = getTodayISO();
+    var r = await window.supabaseClient.from('appointments').select('*');
+    (r.data || []).forEach(function (a) {
+      var st = String(a.status || '').toLowerCase();
+      if (st === 'cancelled' || st === 'completed') return;
+      var ad = String(a.date || a.appointment_date || a.start_time || '').slice(0, 10);
+      if (ad === iso) {
+        var m = parseSlotToMins(a.start_time || a.time || a.slot_time);
+        if (m >= 0) booked[m] = true;
+      }
+    });
+    return booked;
+  }
+
   function isWeeklyHolidayDate(isoDate) {
     if (!settingsLoaded || !dynamicWeeklyOff) return '';
     var days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -260,12 +277,47 @@
     reader.readAsDataURL(file);
   }
 
+  async function insertVoiceBookingSafe(info) {
+    var sample = await window.supabaseClient.from('appointments').select('*').limit(1);
+    var cols = (sample.data && sample.data.length) ? Object.keys(sample.data[0]) : [];
+    var row = {};
+
+    if (!cols.length || cols.indexOf('customer_name') !== -1) row.customer_name = info.name;
+    if (!cols.length || cols.indexOf('customer_phone') !== -1) row.customer_phone = info.phone;
+    if (!cols.length || cols.indexOf('service_name') !== -1) row.service_name = info.serviceName;
+    if (cols.indexOf('service_id') !== -1 && info.serviceId) row.service_id = info.serviceId;
+    if (cols.indexOf('price') !== -1) row.price = info.price;
+    if (cols.indexOf('amount') !== -1) row.amount = info.price;
+    if (cols.indexOf('total_price') !== -1) row.total_price = info.price;
+    if (!cols.length || cols.indexOf('start_time') !== -1) row.start_time = info.isoStart;
+    if (cols.indexOf('date') !== -1) row.date = info.isoDate;
+    if (cols.indexOf('appointment_date') !== -1) row.appointment_date = info.isoDate;
+    if (cols.indexOf('time') !== -1) row.time = info.slotStr;
+    if (cols.indexOf('slot_time') !== -1) row.slot_time = info.slotStr;
+    if (!cols.length || cols.indexOf('status') !== -1) row.status = 'confirmed';
+    if (info.photo && cols.indexOf('notes') !== -1) row.notes = 'STYLE_PHOTO:' + info.photo;
+
+    var res = await window.supabaseClient.from('appointments').insert([row]);
+    if (res.error) {
+      res = await window.supabaseClient.from('appointments').insert([{
+        customer_name: info.name,
+        customer_phone: info.phone,
+        service_name: info.serviceName,
+        start_time: info.isoStart,
+        status: 'confirmed'
+      }]);
+    }
+    return res;
+  }
+
   async function openVoiceModal() {
     closeVoiceModal();
     voicePhotoB64 = '';
+    activeVoiceSlot = '';
     await syncWeeklyHolidayFromDB();
     var today = getTodayISO();
     var rows = await getBlockedRows();
+    var bookedToday = await getBookedMinsToday();
     var closedTodayReason = isFullDayClosed(today, rows);
 
     var modal = document.createElement('div');
@@ -342,9 +394,17 @@
       });
     }
 
+    var now = new Date();
+    var nowMins = now.getHours() * 60 + now.getMinutes();
     var slotGrid = document.getElementById('vSlotGrid');
     var slots = ['10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM', '02:00 PM', '03:00 PM', '04:00 PM', '05:00 PM', '06:00 PM', '07:00 PM'];
+
     slotGrid.innerHTML = slots.map(function (sl) {
+      var m = parseSlotToMins(sl);
+      var isPastOrBooked = (m < nowMins - 5) || bookedToday[m];
+      if (isPastOrBooked) {
+        return '<button type="button" disabled style="background:#E5E7EB;color:#9CA3AF;border:1px solid #D1D5DB;border-radius:10px;padding:10px 6px;font-weight:800;font-size:12px;text-decoration:line-through;opacity:0.55;cursor:not-allowed;">' + sl + '</button>';
+      }
       return '<button type="button" class="vSlotBtn" data-sl="' + sl + '" style="background:#FFF;border:2px solid #D6C7B2;border-radius:10px;padding:10px 6px;font-weight:900;font-size:12px;cursor:pointer;">🕒 ' + sl + '</button>';
     }).join('');
 
@@ -371,14 +431,17 @@
       this.textContent = '⏳ બુક થઈ રહ્યું છે...';
       var mins = parseSlotToMins(activeVoiceSlot);
       var isoStart = today + 'T' + String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0') + ':00+05:30';
-      var rowPayload = { customer_name: nm, customer_phone: ph, service_id: activeVoiceSvc.id, service_name: activeVoiceSvc.name, total_price: activeVoiceSvc.price, start_time: isoStart, status: 'confirmed' };
-      if (voicePhotoB64) rowPayload.notes = 'STYLE_PHOTO:' + voicePhotoB64;
-
-      var ins = await window.supabaseClient.from('appointments').insert([rowPayload]);
-      if (ins.error && voicePhotoB64) {
-        delete rowPayload.notes;
-        ins = await window.supabaseClient.from('appointments').insert([rowPayload]);
-      }
+      var ins = await insertVoiceBookingSafe({
+        name: nm,
+        phone: ph,
+        serviceId: activeVoiceSvc.id,
+        serviceName: activeVoiceSvc.name,
+        price: Number(activeVoiceSvc.price) || 0,
+        isoDate: today,
+        slotStr: activeVoiceSlot,
+        isoStart: isoStart,
+        photo: voicePhotoB64
+      });
 
       if (ins.error) { alert('Booking Blocked: ' + ins.error.message); this.textContent = '✅ બુકિંગ કન્ફર્મ કરો'; }
       else { closeVoiceModal(); alert('✅ બુકિંગ કન્ફર્મ થઈ ગયું છે!'); }
