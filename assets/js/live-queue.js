@@ -1,5 +1,5 @@
 (function () {
-  var doneKeys = {};
+  var doneIds = {};
   var forceShowClosedList = false;
   var dynamicWeeklyOff = '';
   var lastSettingsFetch = 0;
@@ -33,9 +33,14 @@
     for (var i = 0; i < tables.length; i++) {
       var res = await window.supabaseClient.from(tables[i]).select('*');
       if (!res.error && res.data && res.data.length) {
-        var row = res.data[0];
-        var raw = String(row.weekly_holiday || row.holiday_day || row.weekly_off || row.off_day || row.closed_day || JSON.stringify(row));
-        var found = days.find(function (dy) { return raw.toLowerCase().indexOf(dy.toLowerCase()) !== -1; });
+        var row = res.data[res.data.length - 1];
+        var val = row.weekly_holiday || row.holiday_day || row.weekly_off || row.off_day || row.closed_day || '';
+        if (!val) {
+          Object.keys(row).forEach(function (k) {
+            if (k.indexOf('holiday') !== -1 || k.indexOf('off') !== -1 || k.indexOf('closed') !== -1) val += ' ' + row[k];
+          });
+        }
+        var found = days.find(function (dy) { return String(val).toLowerCase().indexOf(dy.toLowerCase()) !== -1; });
         dynamicWeeklyOff = found || '';
         return;
       }
@@ -56,38 +61,35 @@
     return '';
   }
 
+  function formatTime12(raw) {
+    var s = String(raw || '');
+    var m12 = s.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+    if (m12) {
+      var h = parseInt(m12[1], 10), ap = m12[3].toUpperCase();
+      return String(h).padStart(2, '0') + ':' + m12[2] + ' ' + ap;
+    }
+    var m24 = s.match(/T(\d{2}):(\d{2})/);
+    if (m24) {
+      var h2 = parseInt(m24[1], 10), min2 = m24[2];
+      var ap2 = h2 >= 12 ? 'PM' : 'AM';
+      if (h2 > 12) h2 -= 12;
+      if (h2 === 0) h2 = 12;
+      return String(h2).padStart(2, '0') + ':' + min2 + ' ' + ap2;
+    }
+    return '';
+  }
+
   function timeToMinutes(tm) {
     var m = String(tm || '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
     if (!m) return 9999;
-    var h = parseInt(m[1], 10);
-    var min = parseInt(m[2], 10);
-    var ap = (m[3] || '').toUpperCase();
+    var h = parseInt(m[1], 10), min = parseInt(m[2], 10), ap = (m[3] || '').toUpperCase();
     if (ap === 'PM' && h < 12) h += 12;
     if (ap === 'AM' && h === 12) h = 0;
     return h * 60 + min;
   }
 
-  function parseDateAndTime(txt) {
-    var s = String(txt || '').replace(/\s+/g, ' ').trim();
-    var dm = s.match(/(\d{4}-\d{2}-\d{2}|\d{2}[\/\-]\d{2}[\/\-]\d{4})/);
-    var dt = dm ? dm[1] : '';
-    var rest = dt ? s.replace(dt, '').trim() : s;
-    var tm = rest.match(/(\d{1,2}:\d{2}\s*(?:AM|PM)?)/i);
-    var cleanTm = tm ? tm[1].toUpperCase() : '';
-    return { dt: dt, tm: cleanTm, mins: timeToMinutes(cleanTm) };
-  }
-
-  function parseNameAndPhone(txt) {
-    var s = String(txt || '').replace(/\s+/g, ' ').trim();
-    var pm = s.match(/(\d{10})/);
-    var ph = pm ? pm[1] : '';
-    var nm = ph ? s.replace(ph, '').replace(/[\-\|\(\)]/g, '').trim() : s;
-    if (!nm) nm = 'Guest';
-    return { nm: nm, ph: ph };
-  }
-
-  async function buildQueueFromScheduleTable() {
-    if (window.location.pathname.indexOf('admin') === -1) return;
+  async function buildLiveQueueDirectFromDB() {
+    if (window.location.pathname.indexOf('admin') === -1 || !window.supabaseClient) return;
     await syncWeeklyHolidayFromDB();
 
     var schedHeading = null;
@@ -98,30 +100,36 @@
 
     var cardBox = schedHeading.closest('div');
     if (!cardBox) return;
-    var tbl = cardBox.querySelector('table');
-    if (!tbl) return;
 
     injectQueueCSS();
-    tbl.classList.add('gent-hide-old-tbl');
-    if (tbl.parentElement && tbl.parentElement !== cardBox) {
-      tbl.parentElement.classList.add('gent-hide-old-tbl');
+    var tbl = cardBox.querySelector('table');
+    if (tbl) {
+      tbl.classList.add('gent-hide-old-tbl');
+      if (tbl.parentElement && tbl.parentElement !== cardBox) tbl.parentElement.classList.add('gent-hide-old-tbl');
     }
 
-    var trs = Array.from(tbl.querySelectorAll('tbody tr'));
-    if (!trs.length) trs = Array.from(tbl.querySelectorAll('tr')).slice(1);
+    var iso = getTodayISO();
+    var res = await window.supabaseClient.from('appointments').select('*');
+    if (res.error) return;
 
     var items = [];
-    trs.forEach(function (tr) {
-      var tds = tr.querySelectorAll('td');
-      if (tds.length < 4) return;
-      var dInfo = parseDateAndTime(tds[0].textContent);
-      var cInfo = parseNameAndPhone(tds[1].textContent);
-      var svc = (tds[2].textContent || '').replace(/\s+/g, ' ').trim();
-      var amt = (tds[3].textContent || '').replace(/\s+/g, ' ').trim();
-      var key = dInfo.dt + '|' + dInfo.tm + '|' + cInfo.nm + '|' + svc;
-      if (!doneKeys[key]) {
-        items.push({ key: key, dt: dInfo.dt, tm: dInfo.tm, mins: dInfo.mins, nm: cInfo.nm, ph: cInfo.ph, svc: svc, amt: amt });
-      }
+    (res.data || []).forEach(function (r) {
+      if (doneIds[r.id]) return;
+      var st = String(r.status || '').toLowerCase();
+      if (st === 'completed' || st === 'cancelled') return;
+      var ad = String(r.date || r.appointment_date || r.start_time || '').slice(0, 10);
+      if (ad !== iso) return;
+      var tm = formatTime12(r.time || r.slot_time || r.start_time);
+      var pr = r.price || r.amount || r.total_price || '';
+      items.push({
+        id: r.id,
+        tm: tm,
+        mins: timeToMinutes(tm),
+        nm: r.customer_name || 'Guest',
+        ph: r.customer_phone && r.customer_phone !== '0000000000' ? r.customer_phone : '',
+        svc: r.service_name || 'Service',
+        amt: pr ? ('₹' + pr) : ''
+      });
     });
 
     items.sort(function (a, b) { return a.mins - b.mins; });
@@ -135,7 +143,7 @@
     }
 
     var closedReason = getTodayClosedReason();
-    var sig = closedReason + '|' + (forceShowClosedList ? '1' : '0') + '|' + items.map(function (x) { return x.key; }).join('||');
+    var sig = closedReason + '|' + (forceShowClosedList ? '1' : '0') + '|' + items.map(function (x) { return x.id; }).join(',');
     if (box.getAttribute('data-sig') === sig) return;
     box.setAttribute('data-sig', sig);
 
@@ -143,17 +151,11 @@
       box.innerHTML =
         '<div style="background:linear-gradient(135deg,#450A0A,#1F130C);border:2px solid #EF4444;border-radius:16px;padding:18px;text-align:center;color:#FEE2E2;">' +
           '<div style="font-size:17px;font-weight:900;color:#FCA5A5;margin-bottom:6px;">🚫 આજે સ્ટુડિયો બંધ છે (' + closedReason + ')</div>' +
-          '<div style="font-size:13px;color:#FDE68A;margin-bottom:12px;">આજે કોઈ લાઈવ કતાર ચાલુ નથી.' + (items.length ? (' (આજની ' + items.length + ' જૂની બુકિંગ પેન્ડિંગ છે)') : '') + '</div>' +
-          (items.length ? '<button type="button" id="gentShowClosedBookingsBtn" style="background:#C5A059;color:#1A110B;border:none;padding:9px 14px;border-radius:10px;font-weight:900;font-size:12px;cursor:pointer;">👁️ આજની ' + items.length + ' બુકિંગ જુઓ (WhatsApp માટે)</button>' : '') +
+          '<div style="font-size:13px;color:#FDE68A;margin-bottom:12px;">આજે કોઈ લાઈવ કતાર ચાલુ નથી.' + (items.length ? (' (આજની ' + items.length + ' બુકિંગ પેન્ડિંગ છે)') : '') + '</div>' +
+          (items.length ? '<button type="button" id="gentShowClosedBookingsBtn" style="background:#C5A059;color:#1A110B;border:none;padding:9px 14px;border-radius:10px;font-weight:900;font-size:12px;cursor:pointer;">👁️ આજની ' + items.length + ' બુકિંગ જુઓ</button>' : '') +
         '</div>';
       var showBtn = document.getElementById('gentShowClosedBookingsBtn');
-      if (showBtn) {
-        showBtn.onclick = function () {
-          forceShowClosedList = true;
-          box.removeAttribute('data-sig');
-          buildQueueFromScheduleTable();
-        };
-      }
+      if (showBtn) showBtn.onclick = function () { forceShowClosedList = true; box.removeAttribute('data-sig'); buildLiveQueueDirectFromDB(); };
       return;
     }
 
@@ -176,9 +178,7 @@
       var tok = 'G-' + String(idx + 1).padStart(2, '0');
       var timeTag = it.tm ? ('🕒 ' + it.tm) : '';
       var timeParen = it.tm ? (' <span style="font-size:12px;color:#D6C7B2;">(' + it.tm + ')</span>') : '';
-      var wa = encodeURIComponent(closedReason
-        ? ('Namaste ' + it.nm + ', GENT & CO aaj (' + closedReason + ') band hai. Kripya apni ' + it.svc + ' booking kal ke liye reschedule kar lein. Dhanyawad!')
-        : ('Namaste ' + it.nm + ', GENT & CO mein aapka number (' + it.svc + (it.tm ? ' - ' + it.tm : '') + ') abhi aane wala hai!'));
+      var wa = encodeURIComponent('Namaste ' + it.nm + ', GENT & CO mein aapka number (' + it.svc + (it.tm ? ' - ' + it.tm : '') + ') abhi aane wala hai!');
 
       if (idx === 0) {
         html +=
@@ -187,10 +187,10 @@
               '<div><span style="background:#10B981;color:#022C22;font-weight:900;font-size:12px;padding:3px 9px;border-radius:7px;margin-right:8px;">' + tok + '</span><strong style="font-size:16px;">' + it.nm + '</strong>' + (it.ph ? '<span style="font-size:12px;color:#A7F3D0;margin-left:8px;">📞 ' + it.ph + '</span>' : '') + '</div>' +
               '<span style="background:rgba(16,185,129,0.2);border:1px solid #34D399;color:#6EE7B7;font-size:11px;font-weight:900;padding:3px 9px;border-radius:99px;">IN CHAIR</span>' +
             '</div>' +
-            '<div style="font-size:13px;color:#A7F3D0;margin-bottom:8px;">✂️ ' + it.svc + ' • ' + it.amt + (timeTag ? ' • ' + timeTag : '') + '</div>' +
+            '<div style="font-size:13px;color:#A7F3D0;margin-bottom:8px;">✂️ ' + it.svc + (it.amt ? ' • ' + it.amt : '') + (timeTag ? ' • ' + timeTag : '') + '</div>' +
             '<div style="height:6px;background:rgba(255,255,255,0.12);border-radius:99px;overflow:hidden;margin-bottom:10px;"><div style="height:100%;background:linear-gradient(90deg,#10B981,#6EE7B7);animation:gentProg 2.4s infinite;"></div></div>' +
             '<div style="display:flex;gap:8px;">' +
-              '<button type="button" class="gentDoneSlideBtn" data-idx="' + idx + '" style="flex:1;background:#10B981;color:#022C22;border:none;padding:10px;border-radius:10px;font-weight:900;font-size:13px;cursor:pointer;">✅ Service Done (Next 👉)</button>' +
+              '<button type="button" class="gentDoneSlideBtn" data-id="' + it.id + '" style="flex:1;background:#10B981;color:#022C22;border:none;padding:10px;border-radius:10px;font-weight:900;font-size:13px;cursor:pointer;">✅ Service Done (Next 👉)</button>' +
               (it.ph ? '<a href="https://wa.me/91' + it.ph + '?text=' + wa + '" target="_blank" style="background:#14532D;color:#DCFCE7;border:1px solid #22C55E;padding:10px 12px;border-radius:10px;font-weight:800;font-size:12px;text-decoration:none;display:inline-flex;align-items:center;">💬 WhatsApp</a>' : '') +
             '</div>' +
           '</div>';
@@ -199,11 +199,11 @@
           '<div class="gent-q-card gent-wait-card" style="border-radius:14px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
             '<div>' +
               '<div><span style="background:#2B1B12;border:1px solid #C5A059;color:#C5A059;font-weight:900;font-size:11px;padding:2px 7px;border-radius:6px;margin-right:6px;">' + tok + '</span><strong>' + it.nm + '</strong>' + timeParen + '</div>' +
-              '<div style="font-size:12px;color:#E8CFA0;margin-top:3px;">✂️ ' + it.svc + ' • ' + it.amt + (it.ph ? ' • 📞 ' + it.ph : '') + '</div>' +
+              '<div style="font-size:12px;color:#E8CFA0;margin-top:3px;">✂️ ' + it.svc + (it.amt ? ' • ' + it.amt : '') + (it.ph ? ' • 📞 ' + it.ph : '') + '</div>' +
             '</div>' +
             '<div style="display:flex;align-items:center;gap:6px;">' +
               '<span style="font-size:11px;color:#A89582;background:#2B1B12;padding:4px 8px;border-radius:8px;">Waiting</span>' +
-              '<button type="button" class="gentDoneSlideBtn" data-idx="' + idx + '" style="background:#2B1B12;color:#34D399;border:1px solid #10B981;padding:6px 10px;border-radius:8px;font-weight:900;font-size:12px;cursor:pointer;">✓ Done</button>' +
+              '<button type="button" class="gentDoneSlideBtn" data-id="' + it.id + '" style="background:#2B1B12;color:#34D399;border:1px solid #10B981;padding:6px 10px;border-radius:8px;font-weight:900;font-size:12px;cursor:pointer;">✓ Done</button>' +
             '</div>' +
           '</div>';
       }
@@ -212,39 +212,27 @@
     box.innerHTML = html;
 
     var hideClosedBtn = document.getElementById('gentHideClosedBtn');
-    if (hideClosedBtn) {
-      hideClosedBtn.onclick = function () {
-        forceShowClosedList = false;
-        box.removeAttribute('data-sig');
-        buildQueueFromScheduleTable();
-      };
-    }
+    if (hideClosedBtn) hideClosedBtn.onclick = function () { forceShowClosedList = false; box.removeAttribute('data-sig'); buildLiveQueueDirectFromDB(); };
 
     box.querySelectorAll('.gentDoneSlideBtn').forEach(function (btn) {
       btn.onclick = async function () {
-        var it = items[Number(btn.getAttribute('data-idx'))];
+        var rowId = btn.getAttribute('data-id');
         var card = btn.closest('.gent-q-card');
         btn.disabled = true;
         btn.textContent = '⏳...';
-        doneKeys[it.key] = true;
+        doneIds[rowId] = true;
         if (card) card.classList.add('gent-q-slide-out');
 
-        if (window.supabaseClient) {
-          var q = await window.supabaseClient.from('appointments').select('*').eq('customer_name', it.nm).eq('service_name', it.svc);
-          if (q.data && q.data.length) {
-            var target = q.data.find(function (r) { return String(r.status || '').toLowerCase() !== 'completed'; }) || q.data[0];
-            await window.supabaseClient.from('appointments').update({ status: 'completed' }).eq('id', target.id);
-          }
-        }
+        await window.supabaseClient.from('appointments').update({ status: 'completed' }).eq('id', rowId);
 
         setTimeout(function () {
           box.removeAttribute('data-sig');
-          buildQueueFromScheduleTable();
+          buildLiveQueueDirectFromDB();
         }, 420);
       };
     });
   }
 
   injectQueueCSS();
-  setInterval(buildQueueFromScheduleTable, 450);
+  setInterval(buildLiveQueueDirectFromDB, 1500);
 })();
