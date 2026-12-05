@@ -15,15 +15,28 @@
     document.head.appendChild(st);
   }
 
+  function timeToMinutes(tm) {
+    var m = String(tm || '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+    if (!m) return 9999;
+    var h = parseInt(m[1], 10);
+    var min = parseInt(m[2], 10);
+    var ap = (m[3] || '').toUpperCase();
+    if (ap === 'PM' && h < 12) h += 12;
+    if (ap === 'AM' && h === 12) h = 0;
+    return h * 60 + min;
+  }
+
   function parseDateAndTime(txt) {
     var s = String(txt || '').replace(/\s+/g, ' ').trim();
     var dm = s.match(/(\d{4}-\d{2}-\d{2}|\d{2}[\/\-]\d{2}[\/\-]\d{4})/);
     var dt = dm ? dm[1] : '';
     var rest = dt ? s.replace(dt, '').trim() : s;
     var tm = rest.match(/(\d{1,2}:\d{2}\s*(?:AM|PM)?)/i);
+    var cleanTm = tm ? tm[1].toUpperCase() : '';
     return {
       dt: dt,
-      tm: tm ? tm[1].toUpperCase() : ''
+      tm: cleanTm,
+      mins: timeToMinutes(cleanTm)
     };
   }
 
@@ -69,8 +82,13 @@
       var amt = (tds[3].textContent || '').replace(/\s+/g, ' ').trim();
       var key = dInfo.dt + '|' + dInfo.tm + '|' + cInfo.nm + '|' + svc;
       if (!doneKeys[key]) {
-        items.push({ key: key, dt: dInfo.dt, tm: dInfo.tm, nm: cInfo.nm, ph: cInfo.ph, svc: svc, amt: amt });
+        items.push({ key: key, dt: dInfo.dt, tm: dInfo.tm, mins: dInfo.mins, nm: cInfo.nm, ph: cInfo.ph, svc: svc, amt: amt });
       }
+    });
+
+    // Sort chronologically: 8:00 AM pehle, phir 9:00 AM, phir 11:45 AM, phir 1:00 PM
+    items.sort(function (a, b) {
+      return a.mins - b.mins;
     });
 
     var box = document.getElementById('gentLiveQueueBox');
