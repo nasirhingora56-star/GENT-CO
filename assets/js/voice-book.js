@@ -509,4 +509,68 @@
       if (dStr) applyBlockToContainer(el.closest('div[id]') || el.parentElement.parentElement, dStr, rows, el.nextSibling || el);
     });
   }, 450);
+  document.addEventListener('click', function (e) {
+  var btn = e.target && e.target.closest ? e.target.closest('#openVoiceBookBtn') : null;
+  if (!btn) return;
+  if (document.getElementById('voiceBookModal')) return;
+
+  var wrap = document.createElement('div');
+  wrap.id = 'voiceBookModal';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;padding:12px;';
+  wrap.innerHTML =
+    '<div style="background:#F7F3EB;border:3px solid #C5A059;border-radius:16px;padding:18px;width:100%;max-width:400px;color:#1F130C;font-family:sans-serif;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
+        '<strong style="font-size:16px;">🔊 સાંભળીને બુકિંગ કરો</strong>' +
+        '<button type="button" id="gentFallbackCloseVoice" style="background:#1F130C;color:#FFF;border:none;padding:6px 12px;border-radius:8px;font-weight:900;cursor:pointer;">✕</button>' +
+      '</div>' +
+      '<p style="font-size:13px;margin:0 0 12px;">કૃપા કરીને સર્વિસ અને સમય પસંદ કરો:</p>' +
+      '<select id="gentFbSvc" style="width:100%;padding:10px;border-radius:8px;border:1px solid #8C6D3F;margin-bottom:8px;font-size:14px;">' +
+        '<option value="Clean shave|30|10">Clean shave - ₹30</option>' +
+        '<option value="Beard Trim|59|25">Beard Trim - ₹59</option>' +
+        '<option value="Haircut & Beard|119|60">Haircut & Beard - ₹119</option>' +
+        '<option value="Hair Colour|89|20">Hair Colour - ₹89</option>' +
+        '<option value="Men\'s Facial|299|60">Men\'s Facial - ₹299</option>' +
+        '<option value="Wedding Groom Package|1299|210">Wedding Groom Package - ₹1299</option>' +
+      '</select>' +
+      '<input id="gentFbTime" type="text" placeholder="સમય (દા.ત. 06:00 PM)" style="width:100%;padding:10px;border-radius:8px;border:1px solid #8C6D3F;margin-bottom:8px;font-size:14px;box-sizing:border-box;" />' +
+      '<input id="gentFbPhone" type="tel" maxlength="10" placeholder="10 અંકનો મોબાઈલ નંબર" style="width:100%;padding:10px;border-radius:8px;border:2px solid #8C6D3F;margin-bottom:12px;font-size:15px;box-sizing:border-box;" />' +
+      '<button type="button" id="gentFbSave" style="width:100%;background:#10B981;color:#052E16;border:none;padding:12px;border-radius:10px;font-weight:900;font-size:15px;cursor:pointer;">✅ બુકિંગ કન્ફર્મ કરો</button>' +
+    '</div>';
+
+  document.body.appendChild(wrap);
+  document.getElementById('gentFallbackCloseVoice').onclick = function () { wrap.remove(); };
+
+  document.getElementById('gentFbSave').onclick = async function () {
+    var ph = (document.getElementById('gentFbPhone').value || '').replace(/\D/g, '');
+    var tm = (document.getElementById('gentFbTime').value || '').trim();
+    var parts = (document.getElementById('gentFbSvc').value || 'Clean shave|30|10').split('|');
+    if (!tm) { alert('કૃપા કરીને સમય લખો'); return; }
+    if (ph.length !== 10) { alert('કૃપા કરીને 10 અંકનો મોબાઈલ નંબર લખો'); return; }
+    if (!window.supabaseClient) { alert('Supabase જોડાયેલ નથી'); return; }
+
+    var d = new Date();
+    var iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    var m = tm.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+    var hh = m ? parseInt(m[1], 10) : 18;
+    var mm = m ? m[2] : '00';
+    var ap = (m && m[3] ? m[3] : '').toUpperCase();
+    if (ap === 'PM' && hh < 12) hh += 12;
+    if (ap === 'AM' && hh === 12) hh = 0;
+
+    var ins = await window.supabaseClient.from('appointments').insert([{
+      customer_name: 'Guest',
+      customer_phone: ph,
+      service_name: parts[0],
+      price: Number(parts[1]) || 0,
+      date: iso,
+      start_time: String(hh).padStart(2, '0') + ':' + mm + ':00',
+      time: tm,
+      status: 'confirmed'
+    }]);
+
+    if (ins.error) { alert('Error: ' + ins.error.message); return; }
+    wrap.remove();
+    alert('✅ બુકિંગ કન્ફર્મ થઈ ગયું છે!');
+  };
+});
 })();
