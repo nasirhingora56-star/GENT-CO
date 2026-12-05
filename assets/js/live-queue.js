@@ -61,20 +61,30 @@
     return '';
   }
 
-  function formatTime12(raw) {
+  function formatTime12(raw, fallbackIso) {
     var s = String(raw || '');
     var m12 = s.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
     if (m12) {
       var h = parseInt(m12[1], 10), ap = m12[3].toUpperCase();
       return String(h).padStart(2, '0') + ':' + m12[2] + ' ' + ap;
     }
-    var m24 = s.match(/T(\d{2}):(\d{2})/);
+    var m24 = s.match(/(\d{1,2}):(\d{2})/);
     if (m24) {
       var h2 = parseInt(m24[1], 10), min2 = m24[2];
       var ap2 = h2 >= 12 ? 'PM' : 'AM';
       if (h2 > 12) h2 -= 12;
       if (h2 === 0) h2 = 12;
       return String(h2).padStart(2, '0') + ':' + min2 + ' ' + ap2;
+    }
+    if (fallbackIso && fallbackIso.indexOf('T') !== -1) {
+      var dt = new Date(fallbackIso);
+      if (!isNaN(dt.getTime())) {
+        var fh = dt.getHours(), fmin = String(dt.getMinutes()).padStart(2, '0');
+        var fap = fh >= 12 ? 'PM' : 'AM';
+        if (fh > 12) fh -= 12;
+        if (fh === 0) fh = 12;
+        return String(fh).padStart(2, '0') + ':' + fmin + ' ' + fap;
+      }
     }
     return '';
   }
@@ -86,6 +96,16 @@
     if (ap === 'PM' && h < 12) h += 12;
     if (ap === 'AM' && h === 12) h = 0;
     return h * 60 + min;
+  }
+
+  function estimateDurationMins(svcName, dbDur) {
+    if (Number(dbDur) > 0) return Number(dbDur);
+    var n = String(svcName || '').toLowerCase();
+    if (n.indexOf('shave') !== -1 || n.indexOf('શેવ') !== -1) return 15;
+    if (n.indexOf('beard') !== -1 || n.indexOf('trim') !== -1 || n.indexOf('દાઢી') !== -1) return 20;
+    if (n.indexOf('facial') !== -1 || n.indexOf('colour') !== -1) return 45;
+    if (n.indexOf('wedding') !== -1 || n.indexOf('package') !== -1) return 120;
+    return 30;
   }
 
   async function buildLiveQueueDirectFromDB() {
@@ -117,17 +137,19 @@
       if (doneIds[r.id]) return;
       var st = String(r.status || '').toLowerCase();
       if (st === 'completed' || st === 'cancelled') return;
-      var ad = String(r.date || r.appointment_date || r.start_time || '').slice(0, 10);
+      var ad = String(r.date || r.appointment_date || r.booking_date || r.created_at || '').slice(0, 10);
       if (ad !== iso) return;
-      var tm = formatTime12(r.time || r.slot_time || r.start_time);
-      var pr = r.price || r.amount || r.total_price || '';
+      var tm = formatTime12(r.time || r.slot_time || r.start_time, !r.time && !r.slot_time && !r.start_time ? r.created_at : '');
+      var pr = r.price || r.service_price || r.amount || r.total_price || '';
+      var svcName = r.service_name || 'Service';
       items.push({
         id: r.id,
         tm: tm,
         mins: timeToMinutes(tm),
+        dur: estimateDurationMins(svcName, r.duration),
         nm: r.customer_name || 'Guest',
         ph: r.customer_phone && r.customer_phone !== '0000000000' ? r.customer_phone : '',
-        svc: r.service_name || 'Service',
+        svc: svcName,
         amt: pr ? ('₹' + pr) : ''
       });
     });
@@ -143,7 +165,7 @@
     }
 
     var closedReason = getTodayClosedReason();
-    var sig = closedReason + '|' + (forceShowClosedList ? '1' : '0') + '|' + items.map(function (x) { return x.id; }).join(',');
+    var sig = closedReason + '|' + (forceShowClosedList ? '1' : '0') + '|' + items.map(function (x) { return x.id + ':' + x.tm; }).join(',');
     if (box.getAttribute('data-sig') === sig) return;
     box.setAttribute('data-sig', sig);
 
@@ -174,11 +196,13 @@
         '<span style="font-size:12px;font-weight:800;color:#E8CFA0;">Line mein: ' + items.length + '</span>' +
       '</div>';
 
+    var cumulativeWait = 0;
+
     items.forEach(function (it, idx) {
       var tok = 'G-' + String(idx + 1).padStart(2, '0');
-      var timeTag = it.tm ? ('🕒 ' + it.tm) : '';
-      var timeParen = it.tm ? (' <span style="font-size:12px;color:#D6C7B2;">(' + it.tm + ')</span>') : '';
-      var wa = encodeURIComponent('Namaste ' + it.nm + ', GENT & CO mein aapka number (' + it.svc + (it.tm ? ' - ' + it.tm : '') + ') abhi aane wala hai!');
+      var timeLabel = it.tm ? ('🕒 ' + it.tm) : '🕒 Slot Pending';
+      var waitText = idx === 0 ? '⏳ 0m wait (Chair par)' : ('⏳ ~' + cumulativeWait + 'm wait');
+      var wa = encodeURIComponent('Namaste ' + it.nm + ', GENT & CO mein aapka number (' + it.svc + (it.tm ? ' • ' + it.tm : '') + ') abhi aane wala hai!');
 
       if (idx === 0) {
         html +=
@@ -187,7 +211,7 @@
               '<div><span style="background:#10B981;color:#022C22;font-weight:900;font-size:12px;padding:3px 9px;border-radius:7px;margin-right:8px;">' + tok + '</span><strong style="font-size:16px;">' + it.nm + '</strong>' + (it.ph ? '<span style="font-size:12px;color:#A7F3D0;margin-left:8px;">📞 ' + it.ph + '</span>' : '') + '</div>' +
               '<span style="background:rgba(16,185,129,0.2);border:1px solid #34D399;color:#6EE7B7;font-size:11px;font-weight:900;padding:3px 9px;border-radius:99px;">IN CHAIR</span>' +
             '</div>' +
-            '<div style="font-size:13px;color:#A7F3D0;margin-bottom:8px;">✂️ ' + it.svc + (it.amt ? ' • ' + it.amt : '') + (timeTag ? ' • ' + timeTag : '') + '</div>' +
+            '<div style="font-size:13px;color:#A7F3D0;margin-bottom:8px;">✂️ ' + it.svc + (it.amt ? ' • ' + it.amt : '') + ' • <strong>' + timeLabel + '</strong> • ' + waitText + '</div>' +
             '<div style="height:6px;background:rgba(255,255,255,0.12);border-radius:99px;overflow:hidden;margin-bottom:10px;"><div style="height:100%;background:linear-gradient(90deg,#10B981,#6EE7B7);animation:gentProg 2.4s infinite;"></div></div>' +
             '<div style="display:flex;gap:8px;">' +
               '<button type="button" class="gentDoneSlideBtn" data-id="' + it.id + '" style="flex:1;background:#10B981;color:#022C22;border:none;padding:10px;border-radius:10px;font-weight:900;font-size:13px;cursor:pointer;">✅ Service Done (Next 👉)</button>' +
@@ -198,8 +222,8 @@
         html +=
           '<div class="gent-q-card gent-wait-card" style="border-radius:14px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
             '<div>' +
-              '<div><span style="background:#2B1B12;border:1px solid #C5A059;color:#C5A059;font-weight:900;font-size:11px;padding:2px 7px;border-radius:6px;margin-right:6px;">' + tok + '</span><strong>' + it.nm + '</strong>' + timeParen + '</div>' +
-              '<div style="font-size:12px;color:#E8CFA0;margin-top:3px;">✂️ ' + it.svc + (it.amt ? ' • ' + it.amt : '') + (it.ph ? ' • 📞 ' + it.ph : '') + '</div>' +
+              '<div><span style="background:#2B1B12;border:1px solid #C5A059;color:#C5A059;font-weight:900;font-size:11px;padding:2px 7px;border-radius:6px;margin-right:6px;">' + tok + '</span><strong>' + it.nm + '</strong> <span style="font-size:12px;color:#FDE68A;font-weight:800;margin-left:4px;">' + timeLabel + '</span></div>' +
+              '<div style="font-size:12px;color:#E8CFA0;margin-top:3px;">✂️ ' + it.svc + (it.amt ? ' • ' + it.amt : '') + ' • <span style="color:#FCD34D;font-weight:800;">' + waitText + '</span>' + (it.ph ? ' • 📞 ' + it.ph : '') + '</div>' +
             '</div>' +
             '<div style="display:flex;align-items:center;gap:6px;">' +
               '<span style="font-size:11px;color:#A89582;background:#2B1B12;padding:4px 8px;border-radius:8px;">Waiting</span>' +
@@ -207,6 +231,8 @@
             '</div>' +
           '</div>';
       }
+
+      cumulativeWait += it.dur;
     });
 
     box.innerHTML = html;
